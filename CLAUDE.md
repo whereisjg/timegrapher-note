@@ -89,21 +89,28 @@
   - 20:30 튜더 3분 측정(다이얼 천장): +5.17 ± 0.01(180초), 진폭 317°, 비트 에러 0.19 ms, SNR 239. 60초 조각 5.12·5.16·5.19로 ±와 맞음. 20~30초 조각은 평균 +5.3~5.37로 높음 → 가상 신호로 확인한 짧은 녹음 편향(정답 +5일 때 20초 +0.15~0.3, 30초 +0.09, 60초 +0.01~0.02, 120초 이상 ~0). 원인: 반복 계산의 고정점이 치우침(구간 3초×6개뿐일 때 4 kHz 포락선 해상도·구간별 위치 잡음), 구간 대신 반복 횟수를 늘리거나 leave-one-out 배율(n/(n-1))을 보정해도 안 사라짐 → 60초 이상에선 무시할 수준이라 고치지 않음. 첫 결과(17초)는 ±0.2 정도 부풀 수 있음
   - Watch Accuracy Meter도 몇 분 사이에 +4 → +1 s/d로 흔들림. 1분 측정의 정상 변동 범위는 ±2~3 s/d로 봄.
 
-## 출시 진행 상황 (2026-11-24 기준)
-- [x] Play Console 개인 개발자 계정 생성 (개발자 이름 LEESS9), 판매자 상태 선언
-- [ ] 본인·주소 인증 → 구글 확인 중. 결과는 whereisjg@icloud.com 으로 옴
-- [ ] 전화번호 인증, Android 기기 인증(Play Console 모바일 앱)
-- [x] 서명된 AAB 빌드 성공
-- [x] 개인정보처리방침 공개 페이지: https://claude.ai/artifact/JaLhzRRS3HtuCX1e4V5The (2026-11-24 자동 백업·백업 파일·알림 내용 추가, 2026-11-28 착용 기록·점심 알림·사진 추가)
-- [x] 스토어 소개문·아이콘 512·그래픽 1024×500 → `docs/store/` (2026-11-24 작성. 그 전 체크는 잘못 적힌 것이었음)
-- [x] 스토어 스크린샷 6장 `docs/store/screenshots/` (2026-11-28 새 디자인: 앱 화면을 폰 크기로 띄워 실제 녹음 파일의 진짜 측정 결과를 캡처 — `tools/make_screenshots.js`). 아이콘·그래픽 이미지도 새 디자인
-- [ ] 앱 만들기 → 스토어 등록정보·앱 콘텐츠 설문 입력 (입력 답안 정리: `docs/store/play_console_answers.md`)
-- [ ] 인앱 상품 `pro_unlock` 생성 (AAB 업로드 후 가능)
-- [ ] 비공개 테스트용 AAB는 `proFreeTesting=true`(현재 상태)로 빌드 — 프로 자동 열림. 정식 출시 전 false로 되돌릴 것
-- [ ] 비공개 테스트: 테스터 12명 이상 × 14일 연속 (목표 15~20명, 구글 그룹 사용). 개인 계정은 앱마다 필요
-- [ ] 라이선스 테스트 계정으로 결제 시험
-- [ ] 프로덕션 출시 신청
+## 출시 진행 상황 (2026-12-01 기준) — 새 세션은 여기부터 읽을 것
+- [x] Play Console 개인 개발자 계정(개발자 이름 LEESS9), 판매자 상태 선언
+- [x] 본인·주소 인증, 전화번호 인증 통과(2026-12-01). 구글 메일은 Gmail로 옴(icloud 아님)
+- [x] 앱 만들기(2026-12-01): 패키지 `app.tgnote.timegrapher`, 앱, 무료, 기본 언어 한국어
+- [x] 앱 콘텐츠 설문 전부: 개인정보처리방침, 로그인 불필요, 광고 없음, 광고 ID 사용 안 함, 콘텐츠 등급(디지털 상품 구매 '예', 확률형 '아니요', 나머지 '아니요'), 타겟 18세+, 데이터 보안 수집 없음, 정부·금융·건강 아님, 판매자 상태 '예', 서비스 약관 URL 비움
+- [x] 카테고리 '도구', 연락처 이메일, 외부 마케팅 켬
+- [x] 스토어 등록정보: 앱 이름 `워치노트 - 시계 관리·오차 측정`(처음 '…타임그래퍼'로 만들었다가 바꿈), 설명은 `docs/store/listing.md`, 아이콘·그래픽·스크린샷 6장. AI 애셋 라벨: 아이콘·그래픽 이미지만 AI 표시 권장(코드로 그림)
+- [x] 서명된 AAB 버전 1(`1.0.0-test`, proFreeTesting=true, 착용 기록·통계 포함) → 비공개 테스트 Alpha 업로드. 가독화(mapping) 경고는 무시(코드 축소 안 씀)
+- [x] Alpha 트랙: 국가 대한민국·독일·일본·중국, 테스터 = 구글 그룹 `watchnote-testers@googlegroups.com`(가입 링크 https://groups.google.com/g/watchnote-testers, 누구나 스스로 가입·회원 이메일은 관리자만 봄·게시는 관리자만), 의견 이메일 = 개발자 Gmail(`@gmail.net` 오타 있었음 → `.com`으로 고치라고 안내, 확인 필요)
+- [x] 2026-12-01 변경사항 15개 '검토를 위해 전송' → **구글 검토 대기 중**(보통 7일 이내, 관리형 게시 꺼짐 → 승인되면 바로 게시)
+- [ ] **승인 후**: Alpha → 테스터 탭 '웹에서 참여' 링크 복사 → 그룹 링크와 함께 안내 글 보내기(`docs/store/tester_recruit.md` 1·4번, 독일 친구용 독일어 글은 아래). 사용자 결정: **승인 전엔 모집하지 않음**(테스터를 기다리게 하지 않으려고)
+- [ ] 테스터 12명 이상(목표 15~20) × 14일 연속. 그동안 버그 수정 업데이트 1~2회(`versionCode` +1)
+- [ ] 인앱 상품 `pro_unlock`(관리형 일회성, ₩3,900) 생성 — AAB 올렸으니 지금 가능
+- [ ] 13일째쯤 `proFreeTesting=false` 빌드 + 라이선스 테스터 계정으로 결제 시험
+- [ ] 프로덕션 신청(테스트 질문 답변) → 통과 후 **`proFreeTesting=false`로 새 AAB** → 프로덕션 출시
 - [ ] 사업자등록·통신판매업 신고 여부 확인(세무서/시청)
+- 개인정보처리방침: https://claude.ai/artifact/JaLhzRRS3HtuCX1e4V5The (2026-11-28 착용 기록·점심 알림·사진 반영)
+- Claude in Chrome용 인수인계: `docs/store/chrome_handoff.md`
+- 사용자 의견(2026-12-01): 광고는 넣지 않음(나중에 바꿀 수 있음), 구독은 클라우드 백업·동기화가 생기면 '프로 연간 구독'으로 검토. 사용자는 Gmail 커넥터 연결을 고려 중(새 세션에서 승인 메일 확인용)
+
+### 독일 친구용 안내(승인 후 설치 링크 추가해서 보낼 것)
+Hallo! ⌚ Ich habe eine App für mechanische Uhren gebaut: „Watch Note". Sie hört das Ticken der Uhr über das Handy-Mikrofon und misst, wie viele Sekunden pro Tag die Uhr vor- oder nachgeht. Außerdem kann man festhalten, welche Uhr man heute trägt, und an die nächste Revision erinnert werden. Voraussetzungen: Android-Handy, Google-Konto, App 14 Tage nicht löschen. Alle Pro-Funktionen sind im Test kostenlos. 1) Gruppe beitreten: https://groups.google.com/g/watchnote-testers 2) Installationslink: (참여 링크). Bitte sag mir, wenn dir an der deutschen Übersetzung etwas komisch vorkommt (z. B. Abfallfehler, Amplitude, Hebelwinkel). Vielen Dank! 🙏
 
 ## 다음에 손볼 것 (후보)
 - 실제 폰·시계 실측으로 검출 임계값과 진폭 검출 조정
