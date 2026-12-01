@@ -24,14 +24,16 @@
 👉 참여 방법 (1분)
 1. 폰에서 이 링크를 열고, 테스트에 쓸 구글 계정으로 **'그룹 가입'**을 눌러 주세요
    https://groups.google.com/g/watchnote-testers
-2. 구글 검토가 끝나면(며칠 걸려요) 설치 링크를 보내 드릴게요
+2. **그룹 가입 뒤** 같은 계정으로 이 링크를 열고 '테스터 되기' → 'Google Play에서 다운로드'로 설치해 주세요
+   https://play.google.com/apps/testing/app.tgnote.timegrapher
+   (가입 직후엔 반영에 몇 분 걸릴 수 있어요. '테스터가 아님'이 뜨면 조금 뒤 다시 열어 주세요)
 (그룹 메일은 오지 않아요. 다른 회원에게 이메일도 보이지 않습니다)
 
 ## 2. 구글 그룹 (2026-12-01 만듦)
 - `watchnote-testers@googlegroups.com`, 가입 링크 https://groups.google.com/g/watchnote-testers
 - 설정: 볼 수 있는 사용자·가입 = 웹의 모든 사용자(누구나 스스로 가입), 대화·회원 보기 = 그룹 멤버, 회원 이메일 보기 = 그룹 관리자, 게시 = 그룹 관리자
 - Play Console 비공개 테스트 Alpha → 테스터 탭에 그룹 이메일 등록 완료, 국가 대한민국·독일·일본·중국
-- 2026-12-01 버전 1(1.0.0-test) 검토 제출. 승인되면 테스터 탭 '웹에서 참여' 링크 복사 → 4번 글로 안내
+- 2026-12-01 버전 1(1.0.0-test) 승인·게시. 참여 링크 https://play.google.com/apps/testing/app.tgnote.timegrapher
 
 ## 3. 이메일 정리표
 | 번호 | 이름(별명) | 지메일 | 받은 날 | 참여 확인 |
@@ -43,7 +45,7 @@
 ## 4. 참여 안내 글 (링크가 나온 뒤 보낼 글)
 
 테스트 참여해 주셔서 감사합니다! 아래 순서대로 해 주세요.
-1. 안드로이드 폰에서 이 링크를 엽니다: (참여 링크)
+1. 안드로이드 폰에서 이 링크를 엽니다: https://play.google.com/apps/testing/app.tgnote.timegrapher
 2. 구글 계정은 제게 알려 주신 **그 지메일**로 로그인되어 있어야 해요.
 3. **'테스터 되기'(참여하기)** 버튼을 누릅니다.
 4. 바로 아래에 나오는 **Google Play에서 다운로드** 링크로 설치합니다. (처음엔 반영에 몇 분~몇 시간 걸릴 수 있어요)
@@ -61,7 +63,7 @@
 (독일어 친구 예시 — 영어·일본어·중국어도 같은 틀)
 
 Hi! I made a small app for mechanical watches (it measures how fast or slow a watch runs using the phone's microphone). It has a German translation and I'd love a native speaker to check it.
-- Install it from the Google Play test link: (참여 링크)  (Android + Google account needed)
+- Install it from the Google Play test link: https://play.google.com/apps/testing/app.tgnote.timegrapher  (Android + Google account needed)
 - Set your phone to German, or pick "Deutsch" in the language box at the top of the app.
 - Just tell me anything that sounds odd, wrong or unnatural — and whether the watch terms are right (e.g. Abfallfehler, Amplitude, Hebelwinkel, Revision).
 - A screenshot with a note is perfect. Thank you so much!

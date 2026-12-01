@@ -110,8 +110,8 @@
 - Claude in Chrome용 인수인계: `docs/store/chrome_handoff.md`
 - 사용자 의견(2026-12-01): 광고는 넣지 않음(나중에 바꿀 수 있음), 구독은 클라우드 백업·동기화가 생기면 '프로 연간 구독'으로 검토. 사용자는 Gmail 커넥터 연결을 고려 중(새 세션에서 승인 메일 확인용)
 
-### 독일 친구용 안내(승인 후 설치 링크 추가해서 보낼 것)
-Hallo! ⌚ Ich habe eine App für mechanische Uhren gebaut: „Watch Note". Sie hört das Ticken der Uhr über das Handy-Mikrofon und misst, wie viele Sekunden pro Tag die Uhr vor- oder nachgeht. Außerdem kann man festhalten, welche Uhr man heute trägt, und an die nächste Revision erinnert werden. Voraussetzungen: Android-Handy, Google-Konto, App 14 Tage nicht löschen. Alle Pro-Funktionen sind im Test kostenlos. 1) Gruppe beitreten: https://groups.google.com/g/watchnote-testers 2) Installationslink: (참여 링크). Bitte sag mir, wenn dir an der deutschen Übersetzung etwas komisch vorkommt (z. B. Abfallfehler, Amplitude, Hebelwinkel). Vielen Dank! 🙏
+### 독일 친구용 안내(설치 링크 포함, 그대로 보내면 됨)
+Hallo! ⌚ Ich habe eine App für mechanische Uhren gebaut: „Watch Note". Sie hört das Ticken der Uhr über das Handy-Mikrofon und misst, wie viele Sekunden pro Tag die Uhr vor- oder nachgeht. Außerdem kann man festhalten, welche Uhr man heute trägt, und an die nächste Revision erinnert werden. Voraussetzungen: Android-Handy, Google-Konto, App 14 Tage nicht löschen. Alle Pro-Funktionen sind im Test kostenlos. 1) Gruppe beitreten: https://groups.google.com/g/watchnote-testers 2) Danach mit demselben Konto installieren: https://play.google.com/apps/testing/app.tgnote.timegrapher. Bitte sag mir, wenn dir an der deutschen Übersetzung etwas komisch vorkommt (z. B. Abfallfehler, Amplitude, Hebelwinkel). Vielen Dank! 🙏
 
 ## 다음에 손볼 것 (후보)
 - 실제 폰·시계 실측으로 검출 임계값과 진폭 검출 조정
