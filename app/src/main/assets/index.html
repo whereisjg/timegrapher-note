@@ -1045,7 +1045,21 @@ const TG = (() => {
     if (sA.shape.start >= 0 && sB.shape.start >= 0) {
       const dif = (a, b) => Math.abs(a - b) / ((a + b) / 2);
       const lA = j => sA.shape.drop - j, lB = j => sB.shape.drop - j;
-      if (dif(lA(sA.shape.start), lB(sB.shape.start)) > 0.10) {
+      // The real unlock shows up on both beats at the same lift time; the stray bumps once taken for it were on one
+      // beat only. So take the EARLIEST bump that both beats share (at least 10 % of the tallest; minH already drops the noise), not the tallest:
+      // on some watches the impulse sound is louder than the unlock (2026-12-02 Khaki, 9 o'clock down: impulse
+      // -7.9 ms gave 341°, unlock -10.8 ms gives 256°).
+      const hA = j => sA.shape.sm[j] - sA.shape.base, hB = j => sB.shape.sm[j] - sB.shape.base;
+      const tA = Math.max(...sA.cands.map(hA)), tB = Math.max(...sB.cands.map(hB));
+      let early = null;
+      for (const ja of sA.cands) for (const jb of sB.cands) {
+        if (hA(ja) < 0.1 * tA || hB(jb) < 0.1 * tB) continue;
+        if (sA.ampAt(ja).amp == null || sB.ampAt(jb).amp == null) continue;
+        if (dif(lA(ja), lB(jb)) > 0.10) continue;
+        const L = lA(ja) + lB(jb); if (!early || L > early.L) early = { ja, jb, L };
+      }
+      if (early) for (const [sx, j] of [[sA, early.ja], [sB, early.jb]]) { const r = sx.ampAt(j); sx.shape.start = j; sx.amp = r.amp; sx.liftMs = r.liftMs; }
+      if (!early && dif(lA(sA.shape.start), lB(sB.shape.start)) > 0.10) {
         let best = null;
         for (const ja of sA.cands) for (const jb of sB.cands) {
           if (sA.ampAt(ja).amp == null || sB.ampAt(jb).amp == null) continue;   // e.g. the two impulse sounds agree too
