@@ -24,6 +24,11 @@ android {
     }
 
     buildTypes {
+        // Android Studio ▶ builds install beside the Play app as a separate app, so they never wipe its data
+        // (2026-12-02: a ▶ install replaced the Play app and its watch list was lost). Name: app/src/debug/res
+        debug {
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = false
         }

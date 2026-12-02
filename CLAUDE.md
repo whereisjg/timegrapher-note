@@ -50,6 +50,7 @@
 - 업로드 키: `C:\keys\timegrapher-upload.jks`, alias `upload` (백업 완료. 절대 저장소에 넣지 말 것)
 - 릴리스: Build > Generate Signed App Bundle → `app/release/app-release.aab`
 - 새 버전마다 `app/build.gradle.kts` 의 `versionCode` +1
+- **디버그(▶) 빌드는 별도 앱**(2026-12-02): `applicationIdSuffix = ".debug"`, 이름은 `app/src/debug/res/values*/strings.xml`('워치노트 (테스트)'). ▶가 Play 앱을 지우고 덮어써 시계 목록이 사라진 일 때문(백업 JSON을 만들어 복원). 디버그 앱은 데이터·결제가 따로, Play 앱은 그대로
 - **테스터용 프로 자동 열림(2026-11-24)**: `gradle.properties`의 `proFreeTesting=true`이면 `res`값 `pro_free`=true(→ `Billing.debug` 경로로 프로 열림)·버전 이름 `1.0.0-test`. **정식 출시(프로덕션) AAB를 만들기 전에 반드시 `proFreeTesting=false`(또는 줄 삭제)로 바꾸고, Play Console 버전 이름에 `-test`가 없는지 확인**. 결제 흐름 시험은 이 값을 false로 둔 빌드를 라이선스 테스터 계정으로
 
 ## 무료 / 프로
