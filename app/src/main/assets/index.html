@@ -1039,7 +1039,10 @@ const TG = (() => {
     const dA = argmaxCirc(G, 0, N - 1);
     const half = Math.round(N / 2), q = Math.round(N / 4);
     const dB = argmaxCirc(G, dA + half - q, dA + half + q);
-    const pre = Math.round(Math.min(0.020, 0.45 * T0) * sr), post = Math.round(Math.min(0.012, 0.25 * T0) * sr);
+    // 드롭 앞 창: 기본 20 ms. 느린 bph(18,000)·작은 진폭이면 언락이 그보다 앞에 있어 앞 4 ms(바닥 잡음 기준 구간)에 묻히므로
+    // 진폭 180°의 언락 위치 + 4.5 ms까지 넓힘(21,600 이상·LA 52°에선 20 ms 그대로)
+    const liftMax = (2 * T0 / Math.PI) * Math.asin(Math.min(1, la / 360));
+    const pre = Math.round(Math.min(Math.max(0.020, liftMax + 0.0045), 0.45 * T0) * sr), post = Math.round(Math.min(0.012, 0.25 * T0) * sr);
     const wA = circWin(G, dA, pre, post), wB = circWin(G, dB, pre, post);
     const sA = shapeAmp(wA, 1, sr, T0, la, pre), sB = shapeAmp(wB, 1, sr, T0, la, pre);
     // unlock found on neither beat (weak or unusual tick): keep the fold result so the rate is still shown
