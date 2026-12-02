@@ -1960,10 +1960,10 @@ const TG = (() => {
     try {
       const rows = await sbRpc('movement_board', {});
       body.innerHTML = '';
-      if (!rows.length) { const q = document.createElement('p'); q.className = 'hint'; q.textContent = TX`아직 통계가 쌓이지 않았습니다. 같은 무브먼트를 쓰는 기기가 5대 이상 모이면 여기에 나옵니다.`; body.appendChild(q); return; }
-      for (const r of rows) {
+      if (!rows.some(r => r.kind === 'movement')) { const q = document.createElement('p'); q.className = 'hint'; q.textContent = TX`아직 통계가 쌓이지 않았습니다. 같은 무브먼트를 쓰는 기기가 5대 이상 모이면 여기에 나옵니다.`; body.appendChild(q); return; }
+      for (const r of rows.filter(r => r.kind === 'movement')) {   // model groups join the board once the model list is in the app
         const row = document.createElement('div'); row.className = 'mbrow';
-        const l = document.createElement('div'); l.textContent = movLabel(r.movement);
+        const l = document.createElement('div'); l.textContent = movLabel(r.grp);
         const sm = document.createElement('small'); sm.textContent = TX`${clsLabel(r.cls)} · ${r.n}명`; l.appendChild(sm);
         const v = document.createElement('div'); v.className = 'v'; v.textContent = TX`진폭 ${Math.round(r.amp_p50)}° · 비트 에러 ${(+r.be_p50).toFixed(2)} ms`;
         row.append(l, v); body.appendChild(row);
