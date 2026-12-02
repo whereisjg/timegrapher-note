@@ -657,7 +657,7 @@ const TG = (() => {
     let unlock = -1;
     for (const j of cand) if (sm[j] - base >= 0.7 * tall) { unlock = j; break; }
     // lift time = unlock peak → loudest peak (drop), the same landmarks a timegrapher uses
-    const start = unlock;
+    let start = unlock;
     const drop = main;
     // amplitude (and lift time) if the unlock were the bump at sample j
     const ampAt = j => {
@@ -665,7 +665,15 @@ const TG = (() => {
       const lm = (drop - j) / sr * 1000, A = la / (2 * Math.sin(Math.PI * (lm / 1000) / (2 * T)));
       return { amp: A > 130 && A < 370 ? A : null, liftMs: lm };
     };
-    const first = ampAt(start);
+    let first = ampAt(start);
+    // the chosen bump gives an impossible amplitude: on some watches the impulse sound is louder than the unlock
+    // and sits at the near end of the window (2026-12-02 Khaki: impulse -7.17 ms → 385°, unlock -10.1 ms faint).
+    // Fall back to the tallest bump that gives a possible amplitude; results that were already in range are untouched.
+    if (start >= 0 && first.amp == null) {
+      let alt = -1;
+      for (const j of cand) if (ampAt(j).amp != null && (alt < 0 || sm[j] > sm[alt])) alt = j;
+      if (alt >= 0) { start = alt; first = ampAt(alt); }
+    }
     return { amp: first.amp, liftMs: first.liftMs, cands: cand, ampAt, shape: { sm: Array.from(sm), base, start, drop, sr, pre } };
   }
 
@@ -1040,6 +1048,7 @@ const TG = (() => {
       if (dif(lA(sA.shape.start), lB(sB.shape.start)) > 0.10) {
         let best = null;
         for (const ja of sA.cands) for (const jb of sB.cands) {
+          if (sA.ampAt(ja).amp == null || sB.ampAt(jb).amp == null) continue;   // e.g. the two impulse sounds agree too
           const d = dif(lA(ja), lB(jb)); if (d <= 0.10 && (!best || d < best.d)) best = { ja, jb, d };
         }
         if (best) for (const [sx, j] of [[sA, best.ja], [sB, best.jb]]) { const r = sx.ampAt(j); sx.shape.start = j; sx.amp = r.amp; sx.liftMs = r.liftMs; }
