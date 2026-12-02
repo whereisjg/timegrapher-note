@@ -13,7 +13,7 @@ Play Console → 스토어 등록정보 → **번역 관리 → 자체 번역 �
 Watch Note: Timegrapher
 
 ### Short description
-Timegrapher for mechanical watches: rate, amplitude, beat error, wear log & service
+Timegrapher for mechanical watches: rate, amplitude, beat error, wear & service
 
 ### Full description
 Watch Note is a notebook for your mechanical watches. It listens to the tick through your phone's microphone and measures your watch like a timegrapher, then keeps your collection, wear log and service dates in one place.
@@ -70,7 +70,7 @@ Sound and records stay on your phone and are never sent anywhere. No ads, no tra
 Watch Note: Zeitwaage
 
 ### Short description
-Zeitwaage für mechanische Uhren: Gang, Amplitude, Abfallfehler, Tragebuch, Revision
+Zeitwaage für mechanische Uhren: Gang, Amplitude, Abfallfehler, Tragen, Revision
 
 ### Full description
 Watch Note ist ein Notizbuch für Ihre mechanischen Uhren. Die App hört das Ticken über das Handy-Mikrofon, misst die Uhr wie eine Zeitwaage und verwaltet Sammlung, Tragebuch und Revisionstermine an einem Ort.
