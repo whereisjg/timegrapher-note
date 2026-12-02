@@ -1047,7 +1047,9 @@ const TG = (() => {
     const dA = argmaxCirc(G, 0, N - 1);
     const half = Math.round(N / 2), q = Math.round(N / 4);
     const dB = argmaxCirc(G, dA + half - q, dA + half + q);
-    const pre = Math.round(Math.min(0.020, 0.45 * T0) * sr), post = Math.round(Math.min(0.012, 0.25 * T0) * sr);
+    // 18,000 bph and slower: a low amplitude puts the unlock ~17 ms before the drop, inside the 4 ms baseline at the
+    // start of a 20 ms window, so look 26 ms back there (faster beats keep the 20 ms window)
+    const pre = Math.round(Math.min(T0 >= 0.199 ? 0.026 : 0.020, 0.45 * T0) * sr), post = Math.round(Math.min(0.012, 0.25 * T0) * sr);
     const wA = circWin(G, dA, pre, post), wB = circWin(G, dB, pre, post);
     const sA = shapeAmp(wA, 1, sr, T0, la, pre), sB = shapeAmp(wB, 1, sr, T0, la, pre);
     // unlock found on neither beat (weak or unusual tick): keep the fold result so the rate is still shown
