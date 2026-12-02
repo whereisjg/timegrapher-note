@@ -42,7 +42,7 @@
 - `NativeRec.java`: AudioRecord로 48 kHz PCM 원음 수집 → 100 ms마다 base64로 `window.__recData()` 호출 (JS 이름 `AndroidRec`)
   - 소스 우선순위: UNPROCESSED(9) → VOICE_RECOGNITION(6) → MIC(1). 외부 입력(블루투스·유선·USB)이 연결돼 있을 때만 내장 마이크로 고정(`setPreferredDevice`, 여러 개면 주소에 bottom 있는 것) — 갤럭시 버즈 연결 시 이어폰 마이크로 녹음돼 틱을 못 찾던 문제(2026-11-24)
   - 웹 오디오(getUserMedia) 경로는 입력/출력 클럭 불일치로 샘플이 늘거나 줄어 오차가 수천 s/d로 튀었음 → 네이티브 녹음으로 해결
-- `Billing.java`: Play Billing Library 8.0.0, 일회성 상품 `pro_unlock` (JS 이름 `AndroidBilling`: `isPro()`, `price()`, `refresh()`, `buy()` → 결과는 `window.__billing({pro, price, msg, err})`)
+- `Billing.java`: Play Billing Library 8.0.0, **구독 상품 `pro_sub`**(2026-12-02, 기본 요금제 ID `monthly`·`yearly`, 무료 체험은 요금제의 혜택(offer)으로 — 있으면 자동으로 체험 혜택을 고름). 가격 제안: 월 ₩1,900 / $1.99, 연 ₩14,900 / $14.99, 체험 7일. JS 이름 `AndroidBilling`: `isPro()`, `prices()`(JSON {monthly, yearly, trial일수}, Play가 그 나라 통화로 만든 문자열), `buyPlan('monthly'|'yearly')`, `manage()`(Play 구독 관리 페이지), `refresh()` → 결과 `window.__billing({pro, price, msg, err})`. 활성 구독이 Play에서 조회되는 동안만 프로(해지·만료되면 자동 해제). 화면: 프로 안내 상자에 연·월 버튼과 체험 문구, 보관함 백업 칸에 '구독 관리'(프로일 때). 자바는 가짜 부품(stub)으로 문법 검사만 함 — 실제 결제는 Play 테스트 트랙에서 확인
 
 ## 빌드 정보
 - 패키지 ID `app.tgnote.timegrapher` (Play 업로드 후 변경 불가)

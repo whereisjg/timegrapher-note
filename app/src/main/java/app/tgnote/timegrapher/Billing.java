@@ -20,12 +20,13 @@ import java.util.List;
 import org.json.JSONObject;
 
 /**
- * One-time "pro" unlock through Google Play Billing (Play Billing Library 8).
- * Product id in Play Console: pro_unlock (one-time product).
- * The pro flag is cached so the app works offline, and re-checked against Play on every resume.
+ * "Pro" subscription through Google Play Billing (Play Billing Library 8).
+ * Play Console: subscription product pro_sub with base plans "monthly" and "yearly" (a free-trial offer on either is
+ * picked up automatically). Pro is on while Play reports an active subscription; when it lapses Play stops returning
+ * it and pro turns off. The flag is cached so the app works offline, and re-checked against Play on every resume.
  */
 public class Billing implements PurchasesUpdatedListener {
-    static final String PRODUCT_ID = "pro_unlock";
+    static final String PRODUCT_ID = "pro_sub";
 
     private final MainActivity act;
     private final WebView web;
@@ -74,6 +75,26 @@ public class Billing implements PurchasesUpdatedListener {
         return prefs.getString("price", "");
     }
 
+    /** {"monthly":"₩1,900","yearly":"₩14,900","trial":7} — prices as Play formats them for this user's country */
+    @JavascriptInterface
+    public String prices() {
+        return prefs.getString("prices", "{}");
+    }
+
+    /** opens Play's subscription page for this app (cancel, change plan, payment method) */
+    @JavascriptInterface
+    public void manage() {
+        act.runOnUiThread(() -> {
+            try {
+                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions?sku=" + PRODUCT_ID
+                                + "&package=" + act.getPackageName()));
+                act.startActivity(i);
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
     @JavascriptInterface
     public void refresh() {
         if (client.isReady()) {
@@ -84,14 +105,22 @@ public class Billing implements PurchasesUpdatedListener {
 
     @JavascriptInterface
     public void buy() {
+        buyPlan("monthly");
+    }
+
+    /** plan: "monthly" or "yearly" (the base plan id in Play Console) */
+    @JavascriptInterface
+    public void buyPlan(String plan) {
         act.runOnUiThread(() -> {
-            if (!client.isReady() || details == null) {
+            String token = details == null ? null : offerToken(details, plan);
+            if (!client.isReady() || token == null) {
                 push(null, "구글 플레이 결제에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 눌러 주세요.", true);
                 if (client.isReady()) queryDetails();
                 return;
             }
             BillingFlowParams.ProductDetailsParams pdp = BillingFlowParams.ProductDetailsParams.newBuilder()
                     .setProductDetails(details)
+                    .setOfferToken(token)
                     .build();
             BillingFlowParams params = BillingFlowParams.newBuilder()
                     .setProductDetailsParamsList(Collections.singletonList(pdp))
@@ -126,7 +155,7 @@ public class Billing implements PurchasesUpdatedListener {
                 .setProductList(Collections.singletonList(
                         QueryProductDetailsParams.Product.newBuilder()
                                 .setProductId(PRODUCT_ID)
-                                .setProductType(BillingClient.ProductType.INAPP)
+                                .setProductType(BillingClient.ProductType.SUBS)
                                 .build()))
                 .build();
         client.queryProductDetailsAsync(params, (r, result) -> {
@@ -134,15 +163,54 @@ public class Billing implements PurchasesUpdatedListener {
             List<ProductDetails> list = result.getProductDetailsList();
             if (list == null || list.isEmpty()) return;
             details = list.get(0);
-            ProductDetails.OneTimePurchaseOfferDetails offer = details.getOneTimePurchaseOfferDetails();
-            if (offer != null) prefs.edit().putString("price", offer.getFormattedPrice()).apply();
+            try {
+                JSONObject o = new JSONObject();
+                int trial = 0;
+                List<ProductDetails.SubscriptionOfferDetails> offers = details.getSubscriptionOfferDetails();
+                if (offers != null) for (ProductDetails.SubscriptionOfferDetails od : offers) {
+                    List<ProductDetails.PricingPhase> ph = od.getPricingPhases().getPricingPhaseList();
+                    if (ph.isEmpty()) continue;
+                    // the last phase is the regular price; a free first phase is the trial (P7D → 7 days)
+                    ProductDetails.PricingPhase last = ph.get(ph.size() - 1);
+                    if (od.getOfferId() == null) o.put(od.getBasePlanId(), last.getFormattedPrice());
+                    ProductDetails.PricingPhase first = ph.get(0);
+                    if (ph.size() > 1 && first.getPriceAmountMicros() == 0) trial = Math.max(trial, days(first.getBillingPeriod()));
+                }
+                o.put("trial", trial);
+                prefs.edit().putString("prices", o.toString()).putString("price", o.optString("monthly", "")).apply();
+            } catch (Exception ignored) {
+            }
             push(null, null, false);
         });
     }
 
+    /** the trial offer of the base plan if there is one the user can still take, else the plain base plan */
+    private static String offerToken(ProductDetails d, String plan) {
+        List<ProductDetails.SubscriptionOfferDetails> offers = d.getSubscriptionOfferDetails();
+        if (offers == null) return null;
+        String base = null, trial = null;
+        for (ProductDetails.SubscriptionOfferDetails od : offers) {
+            if (!plan.equals(od.getBasePlanId())) continue;
+            if (od.getOfferId() == null) base = od.getOfferToken(); else if (trial == null) trial = od.getOfferToken();
+        }
+        return trial != null ? trial : base;
+    }
+
+    /** ISO-8601 period such as P7D, P1W, P1M → days */
+    private static int days(String p) {
+        try {
+            int n = Integer.parseInt(p.replaceAll("[^0-9]", ""));
+            if (p.endsWith("D")) return n;
+            if (p.endsWith("W")) return n * 7;
+            if (p.endsWith("M")) return n * 30;
+        } catch (Exception ignored) {
+        }
+        return 0;
+    }
+
     private void queryOwned() {
         QueryPurchasesParams params = QueryPurchasesParams.newBuilder()
-                .setProductType(BillingClient.ProductType.INAPP)
+                .setProductType(BillingClient.ProductType.SUBS)
                 .build();
         client.queryPurchasesAsync(params, (r, purchases) -> {
             if (r.getResponseCode() != BillingClient.BillingResponseCode.OK) return; // offline: keep the cached flag
@@ -161,7 +229,7 @@ public class Billing implements PurchasesUpdatedListener {
         if (!p.getProducts().contains(PRODUCT_ID)) return;
         if (p.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
             acknowledge(p);
-            setPro(true, fresh ? "프로가 활성화되었습니다. 고맙습니다!" : null);
+            setPro(true, fresh ? "프로 구독이 시작되었습니다. 고맙습니다!" : null);
         } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
             push(null, "결제가 승인 대기 중입니다. 완료되면 프로가 자동으로 켜집니다.", false);
         }
