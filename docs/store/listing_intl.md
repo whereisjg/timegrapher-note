@@ -13,10 +13,14 @@ Play Console → 스토어 등록정보 → **번역 관리 → 자체 번역 �
 Watch Note: Timegrapher
 
 ### Short description
-Timegrapher for mechanical watches: rate, amplitude, beat error, wear & service
+Not a one-off check: track your watch over time and spot changes early
 
 ### Full description
-Watch Note is a notebook for your mechanical watches. It listens to the tick through your phone's microphone and measures your watch like a timegrapher, then keeps your collection, wear log and service dates in one place.
+Watch Note is not a one-off measuring app — it is a notebook for following your mechanical watches over time.
+
+It listens to the tick through your phone's microphone and measures rate, amplitude and beat error like a timegrapher, then keeps every result with its watch. A phone microphone's absolute numbers carry some error, but measure the same watch the same way again and again and that error cancels out, so changes show up accurately: suddenly faster, beat error growing, amplitude slowly falling. Your records help you notice the signals your watch gives.
+
+Your wear log and service dates live in the same place.
 
 ■ What it measures
 • Rate (s/day): how fast or slow the watch runs, with the measurement's own error range (±)
@@ -70,10 +74,14 @@ Sound and records stay on your phone and are never sent anywhere. No ads, no tra
 Watch Note: Zeitwaage
 
 ### Short description
-Zeitwaage für mechanische Uhren: Gang, Amplitude, Abfallfehler, Tragen, Revision
+Keine Einmalmessung: Uhr über Zeit verfolgen, Veränderungen früh erkennen
 
 ### Full description
-Watch Note ist ein Notizbuch für Ihre mechanischen Uhren. Die App hört das Ticken über das Handy-Mikrofon, misst die Uhr wie eine Zeitwaage und verwaltet Sammlung, Tragebuch und Revisionstermine an einem Ort.
+Watch Note ist keine App für eine einmalige Messung, sondern ein Notizbuch, mit dem Sie Ihre mechanischen Uhren über die Zeit begleiten.
+
+Die App hört das Ticken über das Handy-Mikrofon und misst Gang, Amplitude und Abfallfehler wie eine Zeitwaage; jedes Ergebnis wird bei der jeweiligen Uhr gespeichert. Die absoluten Werte eines Handy-Mikrofons sind etwas ungenau, doch wer dieselbe Uhr immer gleich misst, dem hebt sich dieser Fehler auf – Veränderungen werden also genau sichtbar: plötzlich schneller, wachsender Abfallfehler, langsam sinkende Amplitude. So erkennen Sie die Signale Ihrer Uhr.
+
+Tragebuch und Revisionstermine finden Sie am selben Ort.
 
 ■ Das wird gemessen
 • Gangabweichung (s/Tag): wie viel die Uhr pro Tag vor- oder nachgeht, mit Fehlerbereich (±)
@@ -127,10 +135,14 @@ Ton und Aufzeichnungen bleiben auf Ihrem Handy und werden nirgendwohin gesendet.
 ウォッチノート - 時計の歩度測定
 
 ### Short description
-機械式時計のタイムグラファー：日差・振り角・ビートエラー、着用記録とオーバーホール管理
+一度きりでなく、記録を重ねて時計の変化を見守る
 
 ### Full description
-ウォッチノートは機械式時計のためのノートです。スマホのマイクで時計の「チクタク」を聞き、タイムグラファーのように日差を測り、今日着けた時計やオーバーホール時期までまとめて管理します。
+ウォッチノートは一度測って終わりのアプリではなく、機械式時計を長く見守るためのノートです。
+
+スマホのマイクで時計の「チクタク」を聞き、タイムグラファーのように日差・振り角・ビートエラーを測り、結果を時計ごとに積み重ねます。スマホのマイクで測った絶対値には誤差がありますが、同じ時計を同じ方法で測り続ければ誤差は打ち消し合い、「変化」は正確に見えます。急に進んだ、ビートエラーが大きくなった、振り角が少しずつ下がってきた――時計が出すサインを記録で気づけます。
+
+今日着けた時計やオーバーホール時期も同じ場所で管理します。
 
 ■ 測れる値
 • 日差（秒/日）：1日にどれだけ進むか遅れるか。計算上の誤差範囲（±）も表示
@@ -184,10 +196,14 @@ Google Play でいつでも解約でき、解約しても記録は消えませ�
 手表笔记 - 机械表走时测量
 
 ### Short description
-机械表校表仪：日差、摆幅、摆差测量，佩戴记录与保养管理
+不是测一次就结束：持续记录，及早发现手表的变化
 
 ### Full description
-手表笔记是为机械表准备的笔记本。它通过手机麦克风聆听手表的“嘀嗒”声，像校表仪一样测量日差，并把收藏、佩戴记录和保养时间集中管理。
+手表笔记不是测一次就结束的应用，而是陪你长期关注机械表的笔记本。
+
+它通过手机麦克风聆听手表的“嘀嗒”声，像校表仪一样测量日差、摆幅和摆差，并把结果按手表保存下来。手机麦克风测得的绝对值存在误差，但用同样的方法持续测量同一块表，这种误差会相互抵消，因此“变化”能被准确看出：突然变快、摆差变大、摆幅慢慢下降——通过记录察觉手表发出的信号。
+
+佩戴记录和保养时间也在同一处管理。
 
 ■ 可测量
 • 日差（秒/天）：每天快或慢多少，并显示本次测量的误差范围（±）
