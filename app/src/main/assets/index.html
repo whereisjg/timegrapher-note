@@ -843,6 +843,17 @@ const TG = (() => {
         const s = snrOf(foldProfile(e, 0, i1, fs, P2, N));
         if (s > bs * 1.15) { bs = s; bph = c; }
       }
+      // Folding an 18,000 bph watch over 36,000's period lays tic on toc: just as sharp and with twice the folds,
+      // so 36,000 won (synthetic signals, 2026-12-02). Fold over 18,000's period and look a quarter period away from
+      // the loudest point: a real 36,000 watch ticks there too, an 18,000 one is silent there.
+      if (bph === 36000) {
+        const N = Math.round(0.4 * fs), p = foldProfile(e, 0, i1, fs, 0.4, N);
+        const med = Array.from(p).sort((a, b) => a - b)[N >> 1];
+        let m = 0; for (let b = 1; b < N; b++) if (p[b] > p[m]) m = b;
+        const near = (off) => { const w = Math.round(0.02 * fs); let v = -Infinity; for (let k = -w; k <= w; k++) v = Math.max(v, p[(m + off + k + N) % N]); return v - med; };
+        const half = near(Math.round(N / 2)), qtr = Math.max(near(Math.round(N / 4)), near(Math.round(3 * N / 4)));
+        if (half > 0 && qtr < 0.3 * half) bph = 18000;
+      }
       bphAuto = bph;
     }
     const T0 = 3600 / bph;
