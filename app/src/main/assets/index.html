@@ -835,6 +835,17 @@ const TG = (() => {
         const s = snrOf(foldProfile(e, 0, i1, fs, P2, N));
         if (s > bs * 1.15) { bs = s; bph = c; }
       }
+      // 절반 bph(예: 18,000)를 2배(36,000)로 잘못 고르는 경우: 2배 주기로 접으면 한 칸에 틱 하나뿐이라
+      // 반 칸 떨어진 곳(두 번째 박자 자리)이 비어 있음. 그 자리 봉우리가 가장 큰 봉우리의 30% 미만이면 절반 bph로
+      if (cand.includes(bph / 2)) {
+        const N = Math.round(7200 / bph * fs), p = foldProfile(e, 0, i1, fs, 7200 / bph, N);
+        const med = Array.from(p).sort((a, b) => a - b)[N >> 1];
+        let pk = 0;
+        for (let i = 1; i < N; i++) if (p[i] > p[pk]) pk = i;
+        let b2 = 0;
+        for (let k = Math.round(N / 4); k <= Math.round(3 * N / 4); k++) b2 = Math.max(b2, p[(pk + k) % N]);
+        if (b2 - med < 0.3 * (p[pk] - med)) bph /= 2;
+      }
       bphAuto = bph;
     }
     const T0 = 3600 / bph;
