@@ -671,6 +671,8 @@ const TG = (() => {
     };
     let main = bN;
     for (let j = bN; j < L; j++) if (sm[j] > sm[main]) main = j;
+    // the window is centred on the drop (pre); a louder impulse elsewhere in it must not be taken for the drop
+    if (pre > bN && pre < L) { const w = Math.round(0.0006 * sr); let m2 = pre; for (let j = Math.max(bN, pre - w); j <= Math.min(L - 1, pre + w); j++) if (sm[j] > sm[m2]) m2 = j; main = m2; }
     // the lift time (unlock -> drop) follows from the amplitude, so only look where an amplitude of 180-400 degrees
     // can put it: this skips the impulse sound (too close) and stray bumps (too far) that were once taken for the unlock
     const k2 = 2 * T / Math.PI;
@@ -1074,10 +1076,23 @@ const TG = (() => {
     // the two beats: loudest sound, and the loudest one half a period away
     const dA = argmaxCirc(G, 0, N - 1);
     const half = Math.round(N / 2), q = Math.round(N / 4);
-    const dB = argmaxCirc(G, dA + half - q, dA + half + q);
+    let dB = argmaxCirc(G, dA + half - q, dA + half + q);
     // 18,000 bph and slower: a low amplitude puts the unlock ~17 ms before the drop, inside the 4 ms baseline at the
     // start of a 20 ms window, so look 26 ms back there (faster beats keep the 20 ms window)
     const pre = Math.round(Math.min(T0 >= 0.199 ? 0.026 : 0.020, 0.45 * T0) * sr), post = Math.round(Math.min(0.012, 0.25 * T0) * sr);
+    // The other beat's loudest point can be its impulse rather than its drop (a 20 s piece of a 2026-12-02 Khaki
+    // recording: beat error 7.55 ms). Match the whole tick shape (unlock, impulse, drop) of beat A within ±8 ms of
+    // the argmax; when the shape match lands more than 1 ms away, it wins.
+    {
+      const wA0 = circWin(G, dA, pre, post), Lm = Math.min(q, Math.round(0.008 * sr));
+      let bo = 0, bs = -Infinity;
+      for (let o = -Lm; o <= Lm; o++) {
+        let sc = 0; const c = dB + o - pre;
+        for (let k = 0; k < pre + post; k++) sc += wA0[k] * G[(((c + k) % N) + N) % N];
+        if (sc > bs) { bs = sc; bo = o; }
+      }
+      if (Math.abs(bo) > 0.001 * sr) dB = (((dB + bo) % N) + N) % N;
+    }
     const wA = circWin(G, dA, pre, post), wB = circWin(G, dB, pre, post);
     const sA = shapeAmp(wA, 1, sr, T0, la, pre), sB = shapeAmp(wB, 1, sr, T0, la, pre);
     // unlock found on neither beat (weak or unusual tick): keep the fold result so the rate is still shown
