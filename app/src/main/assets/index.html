@@ -1092,13 +1092,27 @@ const TG = (() => {
       // -7.9 ms gave 341°, unlock -10.8 ms gives 256°).
       const hA = j => sA.shape.sm[j] - sA.shape.base, hB = j => sB.shape.sm[j] - sB.shape.base;
       const tA = Math.max(...sA.cands.map(hA)), tB = Math.max(...sB.cands.map(hB));
+      // The other beat may show the same unlock only as a low, flat hump (no peak), so it is not among its candidates
+      // (2026-12-02 Khaki, 12 o'clock down: toc unlock -12.1 ms clear, tic only a 5 % plateau 50x above the noise).
+      // A candidate on one beat therefore also counts when the other beat is clearly above its noise at the same lift
+      // time (±10 %); the stray bumps once taken for the unlock had silence there on the other beat.
+      const noiseOf = sx => { const sh = sx.shape, n = Math.round(0.004 * sr); let v = 0; for (let j = 0; j < n; j++) v += (sh.sm[j] - sh.base) ** 2; return Math.sqrt(v / n); };
+      const nA = noiseOf(sA), nB = noiseOf(sB), topA = sA.shape.sm[sA.shape.drop] - sA.shape.base, topB = sB.shape.sm[sB.shape.drop] - sB.shape.base;
+      const support = (sy, ny, topY, lift) => {
+        const sh = sy.shape, w = Math.round(0.1 * lift); let best = -1;
+        for (let j = sh.drop - lift - w; j <= sh.drop - lift + w; j++) if (j >= 0 && (best < 0 || sh.sm[j] > sh.sm[best])) best = j;
+        return best >= 0 && sh.sm[best] - sh.base >= Math.max(10 * ny, 0.03 * topY) && sy.ampAt(best).amp != null ? best : -1;
+      };
       let early = null;
+      const take = (ja, jb) => { const L = lA(ja) + lB(jb); if (!early || L > early.L) early = { ja, jb, L }; };
       for (const ja of sA.cands) for (const jb of sB.cands) {
         if (hA(ja) < 0.1 * tA || hB(jb) < 0.1 * tB) continue;
         if (sA.ampAt(ja).amp == null || sB.ampAt(jb).amp == null) continue;
         if (dif(lA(ja), lB(jb)) > 0.10) continue;
-        const L = lA(ja) + lB(jb); if (!early || L > early.L) early = { ja, jb, L };
+        take(ja, jb);
       }
+      for (const ja of sA.cands) if (hA(ja) >= 0.1 * tA && sA.ampAt(ja).amp != null) { const jb = support(sB, nB, topB, lA(ja)); if (jb >= 0) take(ja, jb); }
+      for (const jb of sB.cands) if (hB(jb) >= 0.1 * tB && sB.ampAt(jb).amp != null) { const ja = support(sA, nA, topA, lB(jb)); if (ja >= 0) take(ja, jb); }
       if (early) for (const [sx, j] of [[sA, early.ja], [sB, early.jb]]) { const r = sx.ampAt(j); sx.shape.start = j; sx.amp = r.amp; sx.liftMs = r.liftMs; }
       if (!early && dif(lA(sA.shape.start), lB(sB.shape.start)) > 0.10) {
         let best = null;
