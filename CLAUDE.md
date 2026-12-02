@@ -39,6 +39,7 @@
   - 자세 이름(2026-11-24): '위/아래'가 폰을 대는 위치와 헷갈려 '천장/바닥'으로 (다이얼이 천장, 9시가 바닥 (용두가 천장) …). 저장 값(option value)은 옛 이름 그대로(`다이얼 위` 등), 화면은 `POS` 표 → `pname()`. 자세 선택 아래에 '폰을 어디에 대든 상관없이 …' 안내
   - 이상 징후 알림(2026-12-02, 버전 3, `healthOf(recs)`): 그 시계·같은 자세의 이전 기록(최근 2개 제외, 3개 이상)의 중앙값과 비교. 오차가 max(8초, 4×MAD) 넘게 벗어나면 — 10초 이상 빨라지고 진폭 정상이면 '자화 의심(탈자 권유)', 아니면 '충격 의심(점검 권유)' / 비트 에러가 max(2.5배, +0.6 ms) 넘으면 '충격 의심' / 진폭이 max(40°, 4×MAD) 넘게 낮으면 '태엽 감고 다시, 그래도 낮으면 점검'. 최근 2회가 같은 종류일 때만 경고(빨강 `.health.over`), 1회만이면 '한 번 더 재 보세요'(주황). 기록 90일 이상이면 처음 60일과 최근 60일 진폭 중앙값 차가 30° 이상일 때 '오버홀 시기와 함께 확인'. 보관함 카드와 '기록에 저장' 직후 상태 문구에 표시. 무료·프로 모두(무료는 시계 1개뿐). 가상 기록 8가지로 확인. 기준값은 테스터 기록 보고 조정
   - 무브먼트 목록 값: 옛 형식 `bph|la`, 새 형식 `key|bph|la`(la 비면 '미공개' → 52°). 리프트 앵글은 근거 있는 것만 채움(로렉스 3135 52°, 오메가 코액시얼 38°)
+  - 무브먼트 목록 확장(2026-12-02, 버전 4): 13 → 33개(유니타스 6497, 보스톡 2416, 파워매틱 80, 세이코 7S·8L, GS 9S5x·9S85, 오리엔트, 노모스, 오메가 1861·3861, 론진 L888, 시걸 ST2130, 튜더 MT54xx, 로렉스 3130·3235 계열, 브라이틀링 B01, 해밀턴 H-31, 까르띠에 1847, 제니스 엘 프리메로). bph만 확실한 값으로, 리프트 앵글은 비움(52°). **모든 항목이 고유 키**(`eta2824|28800|50` 등) — 나중에 서버에서 같은 무브먼트끼리 묶기 위함. 옛 키 없는 값은 앱 시작·백업 불러오기 때 자동 변환(`OLDMOV`). 5개 언어 번역 포함
 - `MainActivity.java`: WebView, `https://appassets.androidplatform.net/` 로 assets 제공, 마이크 권한, 파일 선택, edge-to-edge 여백
 - `NativeRec.java`: AudioRecord로 48 kHz PCM 원음 수집 → 100 ms마다 base64로 `window.__recData()` 호출 (JS 이름 `AndroidRec`)
   - 소스 우선순위: UNPROCESSED(9) → VOICE_RECOGNITION(6) → MIC(1). 외부 입력(블루투스·유선·USB)이 연결돼 있을 때만 내장 마이크로 고정(`setPreferredDevice`, 여러 개면 주소에 bottom 있는 것) — 갤럭시 버즈 연결 시 이어폰 마이크로 녹음돼 틱을 못 찾던 문제(2026-11-24)
@@ -123,6 +124,7 @@
 Hallo! ⌚ Ich habe eine App für mechanische Uhren gebaut: „Watch Note". Sie hört das Ticken der Uhr über das Handy-Mikrofon und misst, wie viele Sekunden pro Tag die Uhr vor- oder nachgeht. Außerdem kann man festhalten, welche Uhr man heute trägt, und an die nächste Revision erinnert werden. Voraussetzungen: Android-Handy, Google-Konto, App 14 Tage nicht löschen. Alle Pro-Funktionen sind im Test kostenlos. 1) Gruppe beitreten: https://groups.google.com/g/watchnote-testers 2) Danach mit demselben Konto installieren: https://play.google.com/apps/testing/app.tgnote.timegrapher. Bitte sag mir, wenn dir an der deutschen Übersetzung etwas komisch vorkommt (z. B. Abfallfehler, Amplitude, Hebelwinkel). Vielen Dank! 🙏
 
 ## 다음에 손볼 것 (후보)
+- **무브먼트 통계·순위(사용자 결정 2026-12-02)**: 같은 무브먼트 사용자들의 익명 측정값을 모아 '내 시계는 어느 정도 건강한가'와 순위를 보여 줌. 서버 필요(Firebase/Supabase 등) → 개인정보처리방침·데이터 보안 설문 수정, **선택 동의(기본 꺼짐)**, 보낼 것은 무브먼트 키·bph·자세·오차·진폭·비트 에러·날짜와 무작위 기기 ID뿐(이름·사진·메모·계정 X). 폰마다 클럭 편차가 있어 오차보다 진폭·비트 에러·오차 안정성 위주로 비교, 무브먼트별 표본이 적으면 '데이터 모으는 중'. 극단값 제외·기기당 반영 제한. **순위는 모두에게 무료**(무료는 시계 1개뿐이라 다른 시계 순위가 궁금하면 구독으로 자연스럽게 이어짐 — 사용자 결정). 순서: 테스트 14일·정식 출시 → (버전 4 무브먼트 목록 확장 완료) → 서버·익명 공유·통계
 - 실제 폰·시계 실측으로 검출 임계값과 진폭 검출 조정
 - 장기 측정 기록(며칠간 실측 누적 → 하루 평균) 기능
 - 스토어 문구 영어·일본어·독일어·중국어 (앱 화면은 2026-11-24 5개 언어 완료). 일본어·독일어·중국어 문장은 원어민 검토 권장
