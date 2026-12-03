@@ -1618,13 +1618,13 @@ const TG = (() => {
   const fillBrands = () => {
     const b = $('wBrand'); b.innerHTML = '';
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; b.appendChild(o); };
-    add('', TX`선택 안 함`); CATALOG.forEach(([bn]) => add(bn, bn)); add('__other', TX`기타(직접 입력)`);
+    add('', TX`선택 안 함`); CATALOG.map(([bn]) => bn).sort((x, y) => x.localeCompare(y, 'en', { sensitivity: 'base' })).forEach(bn => add(bn, bn)); add('__other', TX`기타(직접 입력)`);
   };
   const fillModels = brand => {
     const m = $('wModel'); m.innerHTML = '';
     const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; m.appendChild(o); };
     add('', TX`모델 선택`);
-    const b = CATALOG.find(b => b[0] === brand); if (b) b[1].forEach(x => add(x[0], x[1]));
+    const b = CATALOG.find(b => b[0] === brand); if (b) b[1].slice().sort((x, y) => x[1].localeCompare(y[1], 'en', { sensitivity: 'base', numeric: true })).forEach(x => add(x[0], x[1]));
     add('__other', TX`기타(직접 입력)`);
   };
   function syncModelUI() {
