@@ -166,7 +166,7 @@ revoke all on public.custom_candidates from anon, authenticated;
 
 -- 앱(anon 키)은 아래 함수만 호출할 수 있다
 revoke all on function public.submit_reading(uuid, text, int, text, real, real, real, text, text) from public;
-revoke all on function public._group_rank(text, text, text, uuid) from public;
+revoke all on function public._group_rank(text, text, text, uuid) from public, anon, authenticated;   -- Supabase grants anon directly by default
 revoke all on function public.movement_rank(text, text, uuid) from public;
 revoke all on function public.model_rank(text, text, uuid) from public;
 revoke all on function public.movement_board() from public;

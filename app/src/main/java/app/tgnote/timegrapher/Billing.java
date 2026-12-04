@@ -70,6 +70,12 @@ public class Billing implements PurchasesUpdatedListener {
         return debug || prefs.getBoolean("pro", false);
     }
 
+    /** an actual Play subscription (pro can also be open without one in test builds) */
+    @JavascriptInterface
+    public boolean subscribed() {
+        return prefs.getBoolean("pro", false);
+    }
+
     @JavascriptInterface
     public String price() {
         return prefs.getString("price", "");
