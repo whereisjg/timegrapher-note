@@ -69,7 +69,7 @@ begin
 end $$;
 
 -- 2) 비교 그룹 하나에서 내 위치 (모델·무브먼트·진동수 공통) ---------------------------------
--- 기기마다 최근 180일 중앙값을 하나씩 만들어 비교한다(한 사람이 많이 올려도 한 표).
+-- 기기마다 최근 60일 최고 기록(진폭 최대·비트 에러 최소)을 하나씩 만들어 비교한다(한 사람이 많이 올려도 한 표). 오차 흩어짐은 그 기간 측정값의 표준편차.
 -- better_*: 내가 다른 기기 중 몇 %보다 좋은가(진폭은 높을수록, 비트 에러는 낮을수록, 오차 흩어짐은 작을수록)
 create or replace function public._group_rank(p_col text, p_key text, p_cls text, p_device uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -79,11 +79,11 @@ begin
   execute format($q$
     with d as (
       select device,
-             percentile_cont(0.5) within group (order by amp)  as amp,
-             percentile_cont(0.5) within group (order by be)   as be,
+             max(amp) as amp,                      -- 최고 컨디션: 진폭은 가장 높은 값
+             min(be)  as be,                       -- 비트 에러는 가장 낮은 값 (앱은 신호 대 잡음비 50 이상 측정만 보냄)
              case when count(rate) >= 3 then stddev_samp(rate) end as spread
       from readings
-      where %I = $1 and cls = $2 and created_at > now() - interval '180 days'
+      where %I = $1 and cls = $2 and created_at > now() - interval '60 days'
       group by device),
     me as (select * from d where device = $3),
     o as (select * from d where device <> $3)
@@ -123,10 +123,10 @@ language sql stable security definer set search_path = public as $$
     select 'model', model, cls, device, amp, be, rate, created_at from readings where model is not null),
   d as (
     select kind, grp, cls, device,
-           percentile_cont(0.5) within group (order by amp)  as amp,
-           percentile_cont(0.5) within group (order by be)   as be,
+           max(amp) as amp,
+           min(be)  as be,
            percentile_cont(0.5) within group (order by rate) as rate
-    from src where created_at > now() - interval '180 days'
+    from src where created_at > now() - interval '60 days'
     group by kind, grp, cls, device)
   select d.kind, d.grp, l.label, d.cls, count(*),
          percentile_cont(0.25) within group (order by d.amp), percentile_cont(0.5) within group (order by d.amp), percentile_cont(0.75) within group (order by d.amp),
