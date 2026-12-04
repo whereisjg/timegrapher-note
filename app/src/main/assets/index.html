@@ -1886,7 +1886,7 @@ const TG = (() => {
     if (!recs.length) return null;
     const pos = recs[recs.length - 1].pos, same = recs.filter(e => e.pos === pos);
     const base = same.slice(0, -2);
-    if (base.length >= 3) {
+    if (base.length >= 5) {
       const mR = med(base.map(e => e.rate)), tR = Math.max(8, 4 * madOf(base.map(e => e.rate)));
       const bes = base.map(e => e.be).filter(v => v != null), mB = med(bes);
       const amps = base.map(e => e.amp).filter(v => v), mA = med(amps), tA = Math.max(40, 4 * (amps.length > 2 ? madOf(amps) : 0));
