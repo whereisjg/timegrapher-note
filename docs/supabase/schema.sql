@@ -69,7 +69,7 @@ begin
 end $$;
 
 -- 2) 비교 그룹 하나에서 내 위치 (모델·무브먼트·진동수 공통) ---------------------------------
--- 기기마다 최근 60일 최고 기록(진폭 최대·비트 에러 최소)을 하나씩 만들어 비교한다(한 사람이 많이 올려도 한 표). 오차 흩어짐은 그 기간 측정값의 표준편차.
+-- 기기마다 최근 60일 최고 기록(진폭 최대·비트 에러 최소)을 하나씩 만들어 비교한다(한 사람이 많이 올려도 한 표). 오차(초/일)는 폰마다 달라 순위에 쓰지 않고, 자세가 섞인 흩어짐도 공정하지 않아 뺐다.
 -- better_*: 내가 다른 기기 중 몇 %보다 좋은가(진폭은 높을수록, 비트 에러는 낮을수록, 오차 흩어짐은 작을수록)
 create or replace function public._group_rank(p_col text, p_key text, p_cls text, p_device uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
@@ -80,8 +80,7 @@ begin
     with d as (
       select device,
              max(amp) as amp,                      -- 최고 컨디션: 진폭은 가장 높은 값
-             min(be)  as be,                       -- 비트 에러는 가장 낮은 값 (앱은 신호 대 잡음비 50 이상 측정만 보냄)
-             case when count(rate) >= 3 then stddev_samp(rate) end as spread
+             min(be)  as be                        -- 비트 에러는 가장 낮은 값 (앱은 신호 대 잡음비 50 이상 측정만 보냄)
       from readings
       where %I = $1 and cls = $2 and created_at > now() - interval '60 days'
       group by device),
@@ -91,14 +90,12 @@ begin
         'n', (select count(*) from d), 'ready', (select count(*) from d) >= 5,
         'amp_p25', (select percentile_cont(0.25) within group (order by amp) from d), 'amp_p50', (select percentile_cont(0.5) within group (order by amp) from d), 'amp_p75', (select percentile_cont(0.75) within group (order by amp) from d),
         'be_p25',  (select percentile_cont(0.25) within group (order by be) from d),  'be_p50',  (select percentile_cont(0.5) within group (order by be) from d),  'be_p75',  (select percentile_cont(0.75) within group (order by be) from d),
-        'my_amp', (select amp from me), 'my_be', (select be from me), 'my_spread', (select spread from me),
+        'my_amp', (select amp from me), 'my_be', (select be from me),
         'better_amp',    (select round(100.0 * count(*) filter (where o.amp < me.amp)       / nullif(count(o.amp), 0))    from o, me),
-        'better_be',     (select round(100.0 * count(*) filter (where o.be > me.be)         / nullif(count(o.be), 0))     from o, me),
-        'better_spread', (select round(100.0 * count(*) filter (where o.spread > me.spread) / nullif(count(o.spread), 0)) from o, me))
+        'better_be',     (select round(100.0 * count(*) filter (where o.be > me.be)         / nullif(count(o.be), 0))     from o, me))
   $q$, p_col) into v using p_key, p_cls, p_device;
-  -- 기기 5대 미만이면 인원수만 알려 준다 (적은 표본에서 개인을 유추하지 못하게)
   -- 5대 미만이면 평균·분위수는 주지 않고, 호출한 기기 자신의 값과 순서(better_*)만 준다 (다른 사람 값은 나가지 않음)
-  if (v->>'n')::int < 5 then return jsonb_build_object('n', (v->>'n')::int, 'ready', false, 'my_amp', v->'my_amp', 'my_be', v->'my_be', 'my_spread', v->'my_spread', 'better_amp', v->'better_amp', 'better_be', v->'better_be', 'better_spread', v->'better_spread'); end if;
+  if (v->>'n')::int < 5 then return jsonb_build_object('n', (v->>'n')::int, 'ready', false, 'my_amp', v->'my_amp', 'my_be', v->'my_be', 'better_amp', v->'better_amp', 'better_be', v->'better_be'); end if;
   return v;
 end $$;
 

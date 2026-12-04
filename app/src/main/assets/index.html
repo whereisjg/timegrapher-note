@@ -2083,7 +2083,6 @@ const TG = (() => {
       if (few && v.n <= 1) parts.push('<b>' + esc(TX`1위`) + '</b>');
       if (v.better_amp != null) parts.push(TX`진폭 상위 ${'<b>' + top(v.better_amp) + '%</b>'}`);
       if (v.better_be != null) parts.push(TX`비트 에러 상위 ${'<b>' + top(v.better_be) + '%</b>'}`);
-      if (v.better_spread != null) parts.push(TX`오차 안정성 상위 ${'<b>' + top(v.better_spread) + '%</b>'}`);
       box.innerHTML = '';
       const l1 = document.createElement('div'); l1.innerHTML = esc(TX`${label} 사용자 ${v.n}명(${clsLabel(cls)}) 중`) + (parts.length ? ' ' + parts.join(' · ') : '');
       const l2 = document.createElement('div'); l2.className = 'm';
