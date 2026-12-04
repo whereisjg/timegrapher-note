@@ -1878,7 +1878,11 @@ const TG = (() => {
   // pointed out, worded as advice. A single odd run only asks for a re-measure; two in a row raise the advice.
   const med = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : NaN; };
   const madOf = a => { const m = med(a); return 1.4826 * med(a.map(v => Math.abs(v - m))); };
+  // Noisy runs (SNR under 50) and runs where the watch moved say nothing about the watch: they stay out of the comparison.
+  // Older records without an SNR are kept.
+  const SNR_MIN = 50, countable = e => !e.mv && !(e.snr != null && e.snr < SNR_MIN);
   function healthOf(recs) {
+    recs = recs.filter(countable);
     if (!recs.length) return null;
     const pos = recs[recs.length - 1].pos, same = recs.filter(e => e.pos === pos);
     const base = same.slice(0, -2);
@@ -1976,7 +1980,7 @@ const TG = (() => {
   // The table is closed to the app; only the RPC functions in docs/supabase/schema.sql can be called with this public key.
   const SB = { url: 'https://ujywgchxgcdzntxtrpkb.supabase.co', key: 'sb_publishable_oDmHCyptwE7YuZEE_xCsvQ_HoW6Y9Ig' };
   let shareOn = false; try { shareOn = localStorage.getItem('tg-share') === '1'; } catch (e) {}
-  const SHQ = 'tg-share-q', SHARE_SNR = 50;
+  const SHQ = 'tg-share-q', SHARE_SNR = SNR_MIN;
   const deviceId = () => {
     let d = ''; try { d = localStorage.getItem('tg-device') || ''; } catch (e) {}
     if (!d) {
@@ -2414,7 +2418,7 @@ const TG = (() => {
     if ($('mOverlay').hidden) shareReading(log[log.length - 1]); else pendingShare = lastSavedTs;
     const ok = store(log); renderLog();
     $('save').disabled = true;
-    const cw = curWatch(), hl = ok && cw ? healthOf(log.filter(e => ofWatch(e, cw))) : null;
+    const cw = curWatch(), hl = ok && cw && countable(log[log.length - 1]) ? healthOf(log.filter(e => ofWatch(e, cw))) : null;
     const lowSnr = shareOn && (last.moved || !(last.snr >= SHARE_SNR)) ? ' ' + (last.moved ? TX`측정 중 시계가 움직여 통계에는 반영되지 않습니다.` : TX`신호가 약해 통계에는 반영되지 않습니다.`) : '';
     setStatus(ok ? ((hl ? TX`기록에 저장했습니다.` + ' ' + hl.msg : TX`기록에 저장했습니다.`) + lowSnr) : TX`이 브라우저에서는 저장할 수 없어 이번 화면에서만 보입니다.`, !ok);
   });
