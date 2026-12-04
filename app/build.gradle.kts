@@ -14,8 +14,8 @@ android {
         applicationId = "app.tgnote.timegrapher"   // 첫 업로드 후에는 바꿀 수 없음
         minSdk = 24
         targetSdk = 36
-        versionCode = 6                            // 업로드할 때마다 1씩 올리기
-        versionName = if (proFree) "1.2.2-test" else "1.2.2"
+        versionCode = 7                            // 업로드할 때마다 1씩 올리기
+        versionName = if (proFree) "1.2.3-test" else "1.2.3"
         resValue("bool", "pro_free", proFree.toString())
     }
 

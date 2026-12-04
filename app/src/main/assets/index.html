@@ -2382,7 +2382,8 @@ const TG = (() => {
     if (!last || lastIsSample) return;
     lastSavedTs = Date.now();
     log.push({ ts: lastSavedTs, wid: curWatch() ? curWatch().id : undefined, watch: (curWatch() || { name: '미지정' }).name, pos: $('pos').value, rate: last.rate, rateErr: last.rateErr, amp: last.amp, be: last.beatErr, bph: last.bph });
-    shareReading(log[log.length - 1]);
+    // while the sheet is up the position can still be corrected, so the upload waits until it closes
+    if ($('mOverlay').hidden) shareReading(log[log.length - 1]); else pendingShare = lastSavedTs;
     const ok = store(log); renderLog();
     $('save').disabled = true;
     const cw = curWatch(), hl = ok && cw ? healthOf(log.filter(e => ofWatch(e, cw))) : null;
@@ -2497,6 +2498,7 @@ const TG = (() => {
   });
   // ---- measuring sheet: opens with a live measurement, shows the result and the next actions ----
   function openSheet() {
+    flushPending();
     const w = curWatch();
     $('mWatch').textContent = w ? w.name : tx('미지정');
     const mp = $('mPos'); mp.innerHTML = '';
@@ -2510,13 +2512,14 @@ const TG = (() => {
     $('mMic').querySelectorAll('i').forEach(r => r.remove()); $('mMic').hidden = false; $('mOverlay').classList.add('live');
   }
   // the position can still be corrected while the sheet is up, even after saving: the saved record follows
-  let lastSavedTs = null;
+  let lastSavedTs = null, pendingShare = null;
+  function flushPending() { const r = pendingShare && log.find(x => x.ts === pendingShare); pendingShare = null; if (r) shareReading(r); }
   $('mPos').addEventListener('change', () => {
     $('pos').value = $('mPos').value; syncSeg();
     const r = lastSavedTs && log.find(x => x.ts === lastSavedTs);
     if (r) { r.pos = $('mPos').value; store(log); renderLog(); }
   });
-  function closeSheet() { $('mOverlay').hidden = true; document.body.classList.remove('modal'); sheetNative(false); }
+  function closeSheet() { flushPending(); $('mOverlay').hidden = true; document.body.classList.remove('modal'); sheetNative(false); }
   function sheetNative(open) { try { if (window.AndroidRec && window.AndroidRec.sheet) window.AndroidRec.sheet(open); } catch (e) {} }
   // Android Back while the sheet is up: cancels a running measurement (no result) and closes the sheet
   window.__back = () => { if (live) stopLive(false); if (!$('mOverlay').hidden) closeSheet(); };
