@@ -127,7 +127,9 @@ public class MainActivity extends Activity {
                         startActivityForResult(cam, 2);
                         return true;
                     } catch (Exception e) {
-                        cameraUri = null;   // no camera app: fall back to picking from the gallery
+                        // no camera app: drop the empty photo entry made above and fall back to picking from the gallery
+                        if (cameraUri != null) { try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) { } }
+                        cameraUri = null;
                     }
                 }
                 if (image) i.setType("image/*");   // a watch photo

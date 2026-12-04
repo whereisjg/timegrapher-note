@@ -70,7 +70,7 @@ end $$;
 
 -- 2) 비교 그룹 하나에서 내 위치 (모델·무브먼트·진동수 공통) ---------------------------------
 -- 기기마다 최근 60일 최고 기록(진폭 최대·비트 에러 최소)을 하나씩 만들어 비교한다(한 사람이 많이 올려도 한 표). 오차(초/일)는 폰마다 달라 순위에 쓰지 않고, 자세가 섞인 흩어짐도 공정하지 않아 뺐다.
--- better_*: 내가 다른 기기 중 몇 %보다 좋은가(진폭은 높을수록, 비트 에러는 낮을수록, 오차 흩어짐은 작을수록)
+-- better_*: 내가 다른 기기 중 몇 %보다 좋은가(진폭은 높을수록, 비트 에러는 낮을수록)
 create or replace function public._group_rank(p_col text, p_key text, p_cls text, p_device uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare v jsonb;
