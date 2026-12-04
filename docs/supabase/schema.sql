@@ -97,8 +97,8 @@ begin
         'better_spread', (select round(100.0 * count(*) filter (where o.spread > me.spread) / nullif(count(o.spread), 0)) from o, me))
   $q$, p_col) into v using p_key, p_cls, p_device;
   -- 기기 5대 미만이면 인원수만 알려 준다 (적은 표본에서 개인을 유추하지 못하게)
-  -- (호출한 기기 자신의 중앙값만 함께 준다: 다른 사람 값은 아님)
-  if (v->>'n')::int < 5 then return jsonb_build_object('n', (v->>'n')::int, 'ready', false, 'my_amp', v->'my_amp', 'my_be', v->'my_be'); end if;
+  -- 5대 미만이면 평균·분위수는 주지 않고, 호출한 기기 자신의 값과 순서(better_*)만 준다 (다른 사람 값은 나가지 않음)
+  if (v->>'n')::int < 5 then return jsonb_build_object('n', (v->>'n')::int, 'ready', false, 'my_amp', v->'my_amp', 'my_be', v->'my_be', 'my_spread', v->'my_spread', 'better_amp', v->'better_amp', 'better_be', v->'better_be', 'better_spread', v->'better_spread'); end if;
   return v;
 end $$;
 
