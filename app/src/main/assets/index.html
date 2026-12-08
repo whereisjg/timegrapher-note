@@ -1168,7 +1168,7 @@ const TG = (() => {
       }
       return { sA, sB };
     };
-    let { sA, sB } = pickPair(dA, dB);
+    let { sA, sB } = pickPair(dA, dB), cA = dA, cB = dB;   // cA, cB: window centres the unlock offsets refer to
     // Co-Axial (2026-12-08 Speedmaster 3861, two recordings): the loudest sound is not the last one. Each beat is a
     // faint unlock about -4 ms, the loudest sound, then the drop 2-3.3 ms after it, and nothing before -4 ms, so no
     // unlock was found and the amplitude stayed blank. Only then, retry with each beat's drop at the clear sound
@@ -1191,7 +1191,7 @@ const TG = (() => {
       const eA = late(dA), eB = late(dB);
       if (eA >= 0 && eB >= 0) {
         const q2 = pickPair(eA, eB), x = q2.sA.shape, y = q2.sB.shape;
-        if (x.start >= 0 && y.start >= 0 && Math.abs((x.drop - x.start) - (y.drop - y.start)) <= 0.2 * ((x.drop - x.start) + (y.drop - y.start)) / 2 && q2.sA.amp && q2.sB.amp) ({ sA, sB } = q2);
+        if (x.start >= 0 && y.start >= 0 && Math.abs((x.drop - x.start) - (y.drop - y.start)) <= 0.2 * ((x.drop - x.start) + (y.drop - y.start)) / 2 && q2.sA.amp && q2.sB.amp) { ({ sA, sB } = q2); cA = eA; cB = eB; }
       }
     }
     const okA = sA.shape.start >= 0, okB = sB.shape.start >= 0;
@@ -1203,7 +1203,7 @@ const TG = (() => {
     // (real recordings, 2026-11-24). The unlock landmark stays as the fallback.
     const rA = riseAt(G, dA, sr, 0.25), rB = riseAt(G, dB, sr, 0.25);
     if (!(isFinite(rA) && isFinite(rB)) && !(okA && okB)) return base;
-    const uA = isFinite(rA) && isFinite(rB) ? rA : dA - pre + sA.shape.start, uB = isFinite(rA) && isFinite(rB) ? rB : dB - pre + sB.shape.start;
+    const uA = isFinite(rA) && isFinite(rB) ? rA : cA - pre + sA.shape.start, uB = isFinite(rA) && isFinite(rB) ? rB : cB - pre + sB.shape.start;
     const sep = ((((uB - uA) % N) + N) % N) / sr;
     const c = sep - P;                       // signed: + = toc late
     const beatErr = Math.abs(c) * 1000;
