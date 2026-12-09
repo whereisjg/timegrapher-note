@@ -2415,7 +2415,11 @@ const TG = (() => {
     txt('WATCH NOTE', W / 2, 120, 34, gold, serif, '600', 16); txt('TIMING REPORT', W / 2, 160, 20, muted, sans, '', 8);
     g.strokeStyle = brass; g.globalAlpha = .6; g.beginPath(); g.moveTo(180, 200); g.lineTo(W - 180, 200); g.stroke(); g.globalAlpha = 1;
     const w = curWatch(), name = w ? w.name : tx('미지정');
-    txt(name, W / 2, 285, 58, ink, serif, '500', 2); txt(`${$('pos').selectedOptions[0].textContent.split(' (')[0]}  ·  ${new Date().toLocaleDateString(I18N.lang)}`, W / 2, 335, 28, muted, sans, '', 2);
+    // long names (e.g. 'Citizen Promaster Diver Automatic (NY0040)') ran off both edges: shrink to fit, then cut with '…'
+    let ns = 58, nm = name; const fits = () => { g.font = `500 ${ns}px ${serif}`; try { g.letterSpacing = '2px'; } catch (e) {} return g.measureText(nm).width <= W - 120; };
+    while (ns > 36 && !fits()) ns -= 2;
+    while (nm.length > 1 && !fits()) nm = nm.slice(0, -2) + '…';
+    txt(nm, W / 2, 285, ns, ink, serif, '500', 2); txt(`${$('pos').selectedOptions[0].textContent.split(' (')[0]}  ·  ${new Date().toLocaleDateString(I18N.lang)}`, W / 2, 335, 28, muted, sans, '', 2);
     // gauge
     const cx = W / 2, cy = 820, R = 360, ang = val => Math.PI + (val + 10) / 20 * Math.PI;
     g.lineWidth = 16; g.strokeStyle = brass; g.beginPath(); g.arc(cx, cy, R + 14, Math.PI, 2 * Math.PI); g.stroke();
@@ -2436,7 +2440,7 @@ const TG = (() => {
     g.fillStyle = muted; g.textAlign = 'center';
     const plain = sumText(last.rate).replace(/<[^>]+>/g, ''); txt(plain, cx, 1135, 38, ink, serif, '500', 0);
     g.strokeStyle = line; g.lineWidth = 2; g.beginPath(); g.moveTo(110, 1180); g.lineTo(W - 110, 1180); g.moveTo(110, 1300); g.lineTo(W - 110, 1300); g.moveTo(W / 3, 1195); g.lineTo(W / 3, 1285); g.moveTo(2 * W / 3, 1195); g.lineTo(2 * W / 3, 1285); g.stroke();
-    [[tx('진폭'), last.amp ? Math.round(last.amp) + '°' : '—'], [tx('비트 에러'), last.beatErr.toFixed(2) + ' ms'], [$('ticksLbl').textContent, $('ticks').textContent]].forEach(([k, val], i) => {
+    [[tx('진폭'), last.amp ? Math.round(last.amp) + '°' : '—'], [tx('비트 에러'), last.beatErr != null ? last.beatErr.toFixed(2) + ' ms' : '—'], [$('ticksLbl').textContent, $('ticks').textContent]].forEach(([k, val], i) => {
       const x = (i + .5) * W / 3; txt(k.toUpperCase(), x, 1228, 20, muted, sans, '', 4); txt(val, x, 1276, 44, ink, serif, '400', 0);
     });
     return c.toDataURL('image/png');
