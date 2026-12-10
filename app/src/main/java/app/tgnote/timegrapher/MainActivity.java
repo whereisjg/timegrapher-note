@@ -122,10 +122,12 @@ public class MainActivity extends Activity {
                         cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
                         cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/WatchNote");
                         cameraUri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
-                        Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
-                        cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
-                        startActivityForResult(cam, 2);
-                        return true;
+                        if (cameraUri != null) {   // no place for the photo: pick from the gallery below instead
+                            Intent cam = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
+                            cam.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
+                            startActivityForResult(cam, 2);
+                            return true;
+                        }
                     } catch (Exception e) {
                         // no camera app: drop the empty photo entry made above and fall back to picking from the gallery
                         if (cameraUri != null) { try { getContentResolver().delete(cameraUri, null, null); } catch (Exception ignored) { } }
