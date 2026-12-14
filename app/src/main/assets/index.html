@@ -1711,7 +1711,12 @@ const TG = (() => {
     syncModelUI();
     const cm = catModel($('wModel').value); if (!cm) return;
     if (cm.movs.length === 1) { $('wMov').value = cm.movs[0]; $('wMov').dispatchEvent(new Event('change')); }
-    if (!$('wName').value.trim()) $('wName').value = (cm.brand + ' ' + cm.name).slice(0, 40);
+    if (!$('wName').value.trim()) {   // fits the 40-letter name box: drop a trailing '(…)' first, then cut at a word
+      let n = cm.brand + ' ' + cm.name;
+      if (n.length > 40) n = n.replace(/\s*\([^)]*\)\s*$/, '');
+      if (n.length > 40) n = n.slice(0, 40).replace(/\s+\S*$/, '');
+      $('wName').value = n;
+    }
   });
   function readModel() {
     const b = $('wBrand').value, m = $('wModel').value, t = $('wModelOther').value.trim();
