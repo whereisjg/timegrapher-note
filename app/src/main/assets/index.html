@@ -1183,7 +1183,10 @@ const TG = (() => {
     // Watches whose unlock is already found are untouched.
     // Co-Axial only (lift angle 38°): on a lever watch with a missing unlock, an echo after the drop could pass for the
     // drop here and give a wrong amplitude, so those keep the blank.
-    if (la <= 40 && sA.shape.start < 0 && sB.shape.start < 0) {
+    // 2026-12-18 Seamaster 300M, 9 and 12 o'clock down: the faint unlock IS found, but measured to the loudest sound
+    // (4.3-4.5 ms → ~395°, out of range) instead of to the drop after it (6.4-6.6 ms in the other positions). So the
+    // retry also runs when both beats found only an impossible amplitude.
+    if (la <= 40 && !sA.amp && !sB.amp) {
       const at = i => G[((i % N) + N) % N], pw = Math.max(1, Math.round(0.0003 * sr));
       const late = c => {
         let best = -1;
