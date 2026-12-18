@@ -1706,6 +1706,13 @@ const TG = (() => {
       const p = document.createElement('span'); p.className = 'hint'; p.textContent = TX`이 모델은 무브먼트가 여러 가지입니다. 맞는 것을 눌러 주세요.`; box.appendChild(p);
       cm.movs.forEach(v => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'btn'; bt.textContent = movName(v); bt.onclick = () => { $('wMov').value = v; $('wMov').dispatchEvent(new Event('change')); }; box.appendChild(bt); });
     }
+    if (cm && $('wMov').value && !cm.movs.includes($('wMov').value)) $('wMov').value = '';
+    filterMovs();
+  }
+  // a catalog model shows only its own movements (plus '모름'); the saved value stays visible even if it is not in the list
+  function filterMovs() {
+    const cm = catModel($('wModel').value), cur = $('wMov').value;
+    Array.from($('wMov').options).forEach(o => { const off = !!cm && !!o.value && !cm.movs.includes(o.value) && o.value !== cur; o.hidden = off; o.disabled = off; });
   }
   $('wBrand').addEventListener('change', () => { fillModels($('wBrand').value); $('wModel').value = ''; syncModelUI(); });
   $('wModel').addEventListener('change', () => {
@@ -1740,7 +1747,7 @@ const TG = (() => {
     $('wFormTitle').textContent = w ? TX`시계 편집` : TX`새 시계 추가`;
     $('wName').value = w ? w.name : '';
     showModel(w);
-    $('wMov').value = w && w.mov ? w.mov : '';
+    $('wMov').value = w && w.mov ? w.mov : ''; filterMovs();
     $('wBph').value = w ? w.bph : 'auto';
     $('wLa').value = w ? w.la : 52;
     formPhoto = w && w.photo ? w.photo : ''; formDial = w && w.dial ? w.dial : 'ivory'; renderPhotoPrev();
