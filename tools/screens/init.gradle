@@ -1,0 +1,24 @@
+// for run.sh only: Google's mirror of Maven Central first (Central refuses shared addresses with 429), then the test libraries
+def MIRROR = "https://maven-central.storage-download.googleapis.com/maven2/"
+settingsEvaluated { s ->
+    [s.pluginManagement.repositories, s.dependencyResolutionManagement.repositories].each { r -> def m = r.maven { url = uri(MIRROR) }; r.remove(m); r.addFirst(m) }
+}
+gradle.beforeProject { p ->
+    p.plugins.withId("com.android.application") {
+        p.dependencies {
+            testImplementation "org.robolectric:robolectric:4.16.1"
+            testImplementation platform("androidx.compose:compose-bom:2025.06.01")
+            testImplementation "androidx.compose.ui:ui-test-junit4"
+            testImplementation "androidx.test:core:1.6.1"
+            debugImplementation "androidx.compose.ui:ui-test-manifest"
+        }
+        p.configurations.matching { it.name.startsWith("debugUnitTest") }.all { exclude group: "org.json", module: "json" }   // here Android's own is used
+        p.android.sourceSets.test.java.srcDir p.property("screens")
+        p.android.testOptions.unitTests.includeAndroidResources = true
+        p.android.testOptions.unitTests.all {
+            maxHeapSize = "3g"; outputs.upToDateWhen { false }; testLogging { showStandardStreams = true; exceptionFormat = "full" }
+            systemProperty "robolectric.dependency.repo.url", MIRROR
+            systemProperty "screens.out", "${p.layout.buildDirectory.get()}/screens".toString()
+        }
+    }
+}
