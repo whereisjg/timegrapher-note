@@ -1,6 +1,5 @@
 package app.tgnote.timegrapher.ui
 
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -44,9 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -74,22 +73,21 @@ fun MeasureTab(wide: Boolean) {
             T("WATCH NOTE", Ui.t.mark, Ui.c.gold, Modifier.weight(1f), TextAlign.Center)
             IconBtn(Icon.Help, tx("잘 재는 법"), color = Ui.c.muted) { m.open(Page.Help) }
         }
-        if (wide) Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal = SIDE), Arrangement.spacedBy(28.dp)) {
-            Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Today(); Chooser(230.dp) }
-            Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 20.dp)) { Positions(); Gap(20.dp); Start { settings = true }; Gap(12.dp); Recent() }
-        } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             // the dial takes what the rest leaves
-            val worn = m.wear.any { it.day == m.today }
-            val dial = (maxHeight - (if (m.watches.isEmpty()) 590 else if (worn) 520 else 610).dp).coerceIn(132.dp, 248.dp)
-            Column(Modifier.fillMaxSize()) {
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+            val worn = m.wear.any { it.day == m.today }; val rest = if (wide) (if (m.watches.isEmpty()) 230 else if (worn) 176 else 292) else if (m.watches.isEmpty()) 598 else if (worn) 528 else 618
+            val dial = (maxHeight - rest.dp).coerceIn(if (wide) 120.dp else 132.dp, 248.dp)
+            if (wide) Row(Modifier.fillMaxSize().padding(horizontal = SIDE), Arrangement.spacedBy(28.dp)) {
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Today(); Chooser(dial) }
+                Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 20.dp)) { Positions(); Gap(20.dp); Start { settings = true }; Gap(12.dp); Recent() }
+            } else Column(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f).fillMaxWidth().fadeBelow().verticalScroll(rememberScrollState())) {
                     Box(Modifier.padding(horizontal = SIDE)) { Today() }
                     Chooser(dial)
                     Box(Modifier.padding(horizontal = SIDE)) { Positions() }
                     Gap(14.dp)
                 }
-                Box(Modifier.fillMaxWidth().height(14.dp).offset(y = (-14).dp).background(Brush.verticalGradient(listOf(Ui.c.bg.copy(alpha = 0f), Ui.c.bg))))
-                Box(Modifier.fillMaxWidth().padding(horizontal = SIDE).padding(bottom = 6.dp).offset(y = (-6).dp)) { Start { settings = true } }
+                Box(Modifier.fillMaxWidth().padding(horizontal = SIDE)) { Start { settings = true } }
             }
         }
     }
@@ -117,9 +115,9 @@ private fun Today() {
             LazyRow(contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 10.dp)) {
                 items(m.watches, { it.id }) { w ->
                     val on = w in worn
-                    Column(Modifier.width(84.dp).clip(RoundedCornerShape(14.dp)).toggleable(on, role = Role.Checkbox) { tap(); m.toggleWear(m.today, w); if (it) open = false }.padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.width(if (bigText) 102.dp else 84.dp).clip(RoundedCornerShape(14.dp)).toggleable(on, role = Role.Checkbox) { tap(); m.toggleWear(m.today, w); if (it) open = false }.padding(horizontal = 4.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Box { WatchPic(w, 50.dp, Modifier.padding(3.dp)); if (on) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).clip(CircleShape).background(Ui.c.ok).border(2.dp, Ui.c.surface, CircleShape), Alignment.Center) { Ic(Icon.Check, size = 12.dp, color = Ui.c.surface) } }
-                        Gap(4.dp); T(w.name, Ui.t.tiny, if (on) Ui.c.ink else Ui.c.muted, align = TextAlign.Center, max = 2)
+                        Gap(4.dp); Fit(w.name, Ui.t.tiny, if (on) Ui.c.ink else Ui.c.muted, align = TextAlign.Center, max = 2)
                     }
                 }
             }
@@ -133,7 +131,7 @@ private fun Chooser(dial: Dp) {
     val m = LocalApp.current; val ws = m.watches
     if (ws.isEmpty()) { FirstWatch(dial); return }
     var list by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope(); val tap = rememberTap()
-    val at = ws.indexOfFirst { it.id == m.watch?.id }.coerceAtLeast(0)
+    val at = ws.indexOfFirst { it.id == m.watch?.id }.coerceAtLeast(0); val choose = tx("시계 고르기")
     val pager = rememberPagerState(at) { ws.size }
     LaunchedEffect(at, ws.size) { if (pager.currentPage != at && !pager.isScrollInProgress) pager.animateScrollToPage(at) }
     LaunchedEffect(pager.settledPage) { m.watches.getOrNull(pager.settledPage)?.let { if (it.id != m.watch?.id) { m.choose(it); tap() } } }
@@ -145,13 +143,13 @@ private fun Chooser(dial: Dp) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).graphicsLayer {
                     val d = abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f); val s = 1f - 0.34f * d; scaleX = s; scaleY = s; alpha = 1f - 0.62f * d
                 }, Alignment.Center) {
-                    WatchPic(w, dial, Modifier.clip(CircleShape).clickable(remember { MutableInteractionSource() }, null, onClickLabel = w.name, role = Role.Button) { if (i == pager.currentPage) list = true else scope.launch { pager.animateScrollToPage(i) } }, crown = w.photo.isEmpty())
+                    WatchPic(w, dial, Modifier.clip(CircleShape).semantics { contentDescription = w.name }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = choose, role = Role.Button) { if (i == pager.currentPage) list = true else scope.launch { pager.animateScrollToPage(i) } }, crown = w.photo.isEmpty())
                 }
             }
         }
         val w = m.watch ?: return
         Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { list = true }.padding(horizontal = 16.dp, vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(verticalAlignment = Alignment.CenterVertically) { T(w.name, Ui.t.name, align = TextAlign.Center, max = 2, modifier = Modifier.weight(1f, false)); GapW(6.dp); Ic(Icon.Down, tx("시계 고르기"), 17.dp, Ui.c.gold) }
+            Row(verticalAlignment = Alignment.CenterVertically) { T(w.name, Ui.t.name, align = TextAlign.Center, max = 2, modifier = Modifier.weight(1f, false)); GapW(6.dp); Ic(Icon.Down, choose, 17.dp, Ui.c.gold) }
             T(lastText(w), Ui.t.small, Ui.c.muted, align = TextAlign.Center)
         }
         Gap(12.dp)
@@ -210,7 +208,7 @@ fun PosGrid(now: Pos?, done: Set<Pos> = emptySet(), onPick: (Pos) -> Unit) {
                 val shape = RoundedCornerShape(16.dp)
                 Box(Modifier.weight(1f).clip(shape).background(bg).border(bw, bd, shape).selectable(on, role = Role.RadioButton) { tap(); onPick(p) }) {
                     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        PosPic(p, 42.dp, if (on) Ui.c.ink else Ui.c.muted, Ui.c.gold); Gap(4.dp); T(p.small, Ui.t.tiny, if (on) Ui.c.ink else Ui.c.muted, align = TextAlign.Center, max = 2)
+                        PosPic(p, 42.dp, if (on) Ui.c.ink else Ui.c.muted, Ui.c.gold); Gap(4.dp); Fit(p.small, Ui.t.tiny, if (on) Ui.c.ink else Ui.c.muted, align = TextAlign.Center, max = 2)
                     }
                     if (p in done) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(17.dp).clip(CircleShape).background(Ui.c.ok), Alignment.Center) { Ic(Icon.Check, tx("측정함"), 11.dp, Ui.c.surface) }
                 }
@@ -227,23 +225,24 @@ private fun Recent() {
     Card(pad = PaddingValues(0.dp)) { l.forEachIndexed { i, r -> if (i > 0) Line(Modifier.padding(start = 18.dp)); RecLine(r, null) } }
 }
 
-/** a measurement in one line */
+/** a measurement in one line; with large text the values stand below the name */
 @Composable
 fun RecLine(r: Rec, w: Watch?, onClick: (() -> Unit)? = null) {
-    val m = LocalApp.current
+    val m = LocalApp.current; val big = bigText; val values = listOfNotNull(r.amp?.let { ampText(it) }, r.be?.let { beatText(it) }).joinToString(" · ").ifEmpty { "—" }
     Row(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
         if (w != null) { WatchPic(w, 38.dp); GapW(13.dp) } else { PosPic(Pos.of(r.pos) ?: Pos.UP, 30.dp, Ui.c.muted, Ui.c.gold); GapW(13.dp) }
         Column(Modifier.weight(1f)) {
-            T(if (w != null) w.name else posText(r.pos), Ui.t.bodyB, max = 1)
+            T(if (w != null) w.name else posText(r.pos), Ui.t.bodyB, max = if (big) 2 else 1)
             val ago = agoText(Day.of(r.ts), m.today); val today = Day.of(r.ts) == m.today
-            T(if (w == null) ago + " · " + timeText(r.ts) else posText(r.pos) + " · " + if (today) timeText(r.ts) else ago, Ui.t.small, Ui.c.muted, max = 1)
+            T(if (w == null) ago + " · " + timeText(r.ts) else posText(r.pos) + " · " + if (today) timeText(r.ts) else ago, Ui.t.small, Ui.c.muted)
+            if (big) T(values, Ui.t.small, Ui.c.muted)
             // why this one stays out of the averages and the statistics
             if (r.moved) T(tx("측정 중 움직임"), Ui.t.tiny, Ui.c.warn) else if ((r.snr ?: SNR_MIN) < SNR_MIN) T(tx("약한 신호"), Ui.t.tiny, Ui.c.warn)
         }
         GapW(10.dp)
         Column(horizontalAlignment = Alignment.End) {
             T(rateText(r.rate), Ui.t.num, max = 1)
-            T(listOfNotNull(r.amp?.let { ampText(it) }, r.be?.let { beatText(it) }).joinToString(" · ").ifEmpty { "—" }, Ui.t.tiny, Ui.c.muted, max = 1)
+            if (!big) T(values, Ui.t.tiny, Ui.c.muted, max = 1)
         }
     }
 }
@@ -255,7 +254,7 @@ private fun Start(onSettings: () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         if (m.watches.isEmpty()) Secondary(tx("등록하지 않고 재 보기"), Modifier.fillMaxWidth(), Icon.Mic) { m.measure() }
         else Primary(tx("측정 시작"), Modifier.fillMaxWidth(), Icon.Mic) { m.measure() }
-        Row(Modifier.clip(PILL).clickable(role = Role.Button, onClickLabel = tx("측정 설정"), onClick = onSettings).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 46.dp).clip(PILL).clickable(role = Role.Button, onClickLabel = tx("측정 설정"), onClick = onSettings).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Ic(Icon.Tune, size = 16.dp, color = Ui.c.gold); GapW(7.dp)
             T(listOfNotNull(minutesText(s.seconds), bphText(m.watch?.bph), if (s.cal != 0.0) tx("보정 {0}", rateText(s.cal, 1)) else null).joinToString(" · "), Ui.t.label, Ui.c.muted)
         }

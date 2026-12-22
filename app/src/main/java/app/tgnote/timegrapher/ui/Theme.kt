@@ -15,21 +15,29 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.tgnote.timegrapher.core.Lang
 import kotlin.random.Random
@@ -43,10 +51,10 @@ class Palette(
 )
 val Light = Palette(false, Color(0xFFF1EADB), Color(0xFFFAF6EB), Color(0xFFFFFCF5), Color(0xFF2B2117), Color(0xFF6B604D), Color(0xFFA0947C), Color(0xFFE0D6BF),
     Color(0xFFA38A58), Color(0xFF8A7448), Color(0xFF86703F), Color(0xFFFFFBF0), Color(0xFF76602F), Color(0xFFEFE5CD),
-    Color(0xFF2E5E4E), Color(0xFF9C4A2B), Color(0xFF2E6B4A), Color(0xFF8A5A12), Color(0xFF9C3B2B), Color(0xFFE4ECDC), Color(0xFFF5E7C9), Color(0xFFF4DFD5))
+    Color(0xFF2B6CA3), Color(0xFFB85A28), Color(0xFF2E6B4A), Color(0xFF8A5A12), Color(0xFF9C3B2B), Color(0xFFE4ECDC), Color(0xFFF5E7C9), Color(0xFFF4DFD5))
 private val Dark = Palette(true, Color(0xFF151310), Color(0xFF1E1B17), Color(0xFF27231D), Color(0xFFEFE6D3), Color(0xFFABA08B), Color(0xFF7A705E), Color(0xFF353029),
     Color(0xFFB39A66), Color(0xFF8F7A4C), Color(0xFFB39A66), Color(0xFF17120A), Color(0xFFCDB580), Color(0xFF2F2A1F),
-    Color(0xFF6FB59B), Color(0xFFD98A63), Color(0xFF7DBA92), Color(0xFFD7AE62), Color(0xFFE08A78), Color(0xFF1F2B23), Color(0xFF302817), Color(0xFF36221D))
+    Color(0xFF4E97C9), Color(0xFFD07A4C), Color(0xFF7DBA92), Color(0xFFD7AE62), Color(0xFFE08A78), Color(0xFF1F2B23), Color(0xFF302817), Color(0xFF36221D))
 
 private val LocalPalette = staticCompositionLocalOf { Light }
 private val LocalSerif = staticCompositionLocalOf<FontFamily> { FontFamily.Serif }
@@ -97,6 +105,11 @@ fun AppTheme(serif: FontFamily, breaks: LineBreak, dark: Boolean = isSystemInDar
             CompositionLocalProvider(LocalContentColor provides c.ink, LocalTextStyle provides t.body, content = content)
         }
     }
+}
+
+/** What scrolls fades out at the lower edge, above buttons that stay; the paper behind is not painted over. */
+fun Modifier.fadeBelow(h: Dp = 14.dp): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+    drawContent(); val y = size.height - h.toPx(); drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), y, size.height), Offset(0f, y), Size(size.width, h.toPx()), blendMode = BlendMode.DstIn)
 }
 
 /** the page: paper colour with a fine grain */

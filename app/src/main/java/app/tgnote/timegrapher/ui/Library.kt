@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.tgnote.timegrapher.core.Day
 import app.tgnote.timegrapher.core.ampText
@@ -64,26 +66,29 @@ import kotlin.math.roundToInt
 @Composable
 fun LibraryTab(wide: Boolean) {
     val m = LocalApp.current
-    if (!wide) { WatchRows(null) { m.open(Page.OfWatch(it.id)) }; return }
+    if (!wide) { WatchRows(null, SIDE) { m.open(Page.OfWatch(it.id)) }; return }
     var pick by remember { mutableStateOf<String?>(null) }; val w = m.watches.find { it.id == pick } ?: m.watch
-    Row(Modifier.fillMaxSize()) {
-        Box(Modifier.width(330.dp)) { WatchRows(w?.id) { pick = it.id } }
-        Box(Modifier.fillMaxHeight().width(1.dp).background(Ui.c.line))
-        Box(Modifier.weight(1f)) { if (w != null) androidx.compose.runtime.key(w.id) { WatchPage(w, pane = true) } }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val list = (maxWidth * 0.45f).coerceIn(270.dp, 350.dp)
+        Row(Modifier.fillMaxSize()) {
+            Box(Modifier.width(list)) { WatchRows(w?.id, 12.dp) { pick = it.id } }
+            Box(Modifier.fillMaxHeight().width(1.dp).background(Ui.c.line))
+            Box(Modifier.weight(1f)) { if (w != null) androidx.compose.runtime.key(w.id) { WatchPage(w, pane = true) } }
+        }
     }
 }
 
 @Composable
-private fun WatchRows(now: String?, onPick: (Watch) -> Unit) {
+private fun WatchRows(now: String?, side: Dp, onPick: (Watch) -> Unit) {
     val m = LocalApp.current; val ws = m.watches
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-        Title(tx("보관함"), if (ws.isEmpty()) null else tx("시계 {0}개", m.store.watches.size)) { IconBtn(Icon.Plus, tx("새 시계 추가"), color = Ui.c.gold, size = 26.dp) { m.addWatch() } }
-        if (m.moving != null) Box(Modifier.padding(horizontal = SIDE).padding(bottom = 12.dp)) { NotMoved() }
+        Title(tx("보관함"), if (ws.isEmpty()) null else tx("시계 {0}개", m.store.watches.size), side) { IconBtn(Icon.Plus, tx("새 시계 추가"), color = Ui.c.gold, size = 26.dp) { m.addWatch() } }
+        if (m.moving != null) Box(Modifier.padding(horizontal = side).padding(bottom = 12.dp)) { NotMoved() }
         if (ws.isEmpty()) { Empty(tx("아직 등록한 시계가 없습니다"), tx("시계를 등록하면 측정 기록, 자세별 오차, 오버홀 시기, 착용 기록이 시계마다 모입니다."), tx("시계 등록하기")) { m.addWatch() }; return@Column }
-        Column(Modifier.padding(horizontal = SIDE)) {
+        Column(Modifier.padding(horizontal = side)) {
             val due = ws.filter { w -> serviceOf(w, m.today)?.let { it.state != Due.OK } == true }
             if (due.isNotEmpty()) { Banner(Tone.WARN, tx("오버홀 시기가 가까웠거나 지난 시계 {0}개", due.size)); Gap(12.dp) }
-            Card(pad = PaddingValues(0.dp)) { ws.forEachIndexed { i, w -> if (i > 0) Line(Modifier.padding(start = 82.dp)); WatchRow(w, w.id == now) { onPick(w) } } }
+            Card(pad = PaddingValues(0.dp)) { ws.forEachIndexed { i, w -> if (i > 0) Line(Modifier.padding(start = if (side < SIDE) 68.dp else 82.dp)); WatchRow(w, w.id == now, side < SIDE) { onPick(w) } } }
             val price = ws.sumOf { it.price }
             if (price > 0) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp)) { T(tx("구매가 합계 (시계 {0}개)", ws.count { it.price > 0 }), Ui.t.small, Ui.c.muted, Modifier.weight(1f)); T(moneyText(price.toDouble()), Ui.t.numS, Ui.c.muted) }
             if (m.hidden > 0) { Gap(12.dp); ProLock(tx("무료에서는 시계 {0}개만 보입니다. 나머지 {1}개와 기록은 그대로 보관되어 있습니다.", ws.size, m.hidden), { m.open(Page.Pro) }) }
@@ -93,20 +98,20 @@ private fun WatchRows(now: String?, onPick: (Watch) -> Unit) {
 }
 
 @Composable
-private fun WatchRow(w: Watch, on: Boolean, onClick: () -> Unit) {
+private fun WatchRow(w: Watch, on: Boolean, narrow: Boolean, onClick: () -> Unit) {
     val m = LocalApp.current; val recs = remember(m.store.log, w.id) { m.recs(w) }
     val head = remember(recs) { headline(recs) }; val health = remember(recs) { healthOf(recs) }; val sv = remember(w, m.today) { serviceOf(w, m.today) }
-    Row(Modifier.fillMaxWidth().background(if (on) Ui.c.tint.copy(alpha = 0.7f) else androidx.compose.ui.graphics.Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        WatchPic(w, 52.dp); GapW(14.dp)
+    Row(Modifier.fillMaxWidth().background(if (on) Ui.c.tint.copy(alpha = 0.7f) else androidx.compose.ui.graphics.Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = if (narrow) 12.dp else 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        WatchPic(w, if (narrow) 44.dp else 52.dp); GapW(if (narrow) 12.dp else 14.dp)
         Column(Modifier.weight(1f)) {
-            T(w.name, Ui.t.row, max = 2); Gap(2.dp)
+            Fit(w.name, Ui.t.row, max = 2); Gap(2.dp)
             // one line of state, the most important one
             val last = recs.lastOrNull()
             when {
                 health != null -> T(tx(if (health.sign == Sign.RECHECK) "다시 확인 필요" else if (health.strong) "점검 권장" else "평소와 다릅니다"), Ui.t.label, health.tone.ink())
                 sv?.state == Due.OVER -> T(tx("오버홀 시기 지남"), Ui.t.label, Ui.c.bad)
                 sv?.state == Due.SOON -> T(tx("곧 오버홀 시기"), Ui.t.label, Ui.c.warn)
-                last != null -> T(posText(last.pos) + " · " + agoText(Day.of(last.ts), m.today), Ui.t.small, Ui.c.muted, max = 1)
+                last != null -> T(posText(last.pos) + " · " + agoText(Day.of(last.ts), m.today), Ui.t.small, Ui.c.muted)
                 else -> T(tx("아직 측정 기록이 없습니다."), Ui.t.small, Ui.c.muted)
             }
         }
@@ -136,9 +141,9 @@ fun WatchPage(w: Watch, pane: Boolean = false) {
                     if (model != null) T(model, Ui.t.small, Ui.c.muted, align = TextAlign.Center)
                     T(listOf(mov, bphText(w.bph), degText(w.la)).filter { it.isNotEmpty() }.joinToString(" · "), Ui.t.small, Ui.c.muted, align = TextAlign.Center); Gap(16.dp)
                     val worn = m.wear.any { it.day == m.today && it.wid == w.id }; val tap = rememberTap()
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Primary(tx("측정"), Modifier.widthIn(min = 132.dp), Icon.Mic) { m.measure(w) }
-                        Secondary(tx(if (worn) "오늘 착용함" else "오늘 착용"), Modifier.widthIn(min = 132.dp).heightIn(min = 54.dp), if (worn) Icon.Check else Icon.Watch, color = if (worn) Ui.c.ok else Ui.c.ink) { tap(); m.toggleWear(m.today, w) }
+                    Buttons(Modifier.widthIn(max = 380.dp)) {
+                        Primary(tx("측정"), icon = Icon.Mic) { m.measure(w) }
+                        Secondary(tx(if (worn) "오늘 착용함" else "오늘 착용"), Modifier.heightIn(min = 54.dp), if (worn) Icon.Check else Icon.Watch, color = if (worn) Ui.c.ok else Ui.c.ink) { tap(); m.toggleWear(m.today, w) }
                     }
                     Gap(18.dp)
                 }
@@ -185,7 +190,7 @@ private fun Changes(recs: List<Rec>) {
         val r = l[at.coerceIn(l.indices)]
         Row(verticalAlignment = Alignment.Bottom) {
             T(when (kind) { 1 -> ampText(r.amp); 2 -> beatText(r.be); else -> rateText(r.rate) }, Ui.t.num); if (kind == 0) { GapW(6.dp); T(tx("초/일"), Ui.t.tiny, Ui.c.muted, Modifier.padding(bottom = 4.dp)) }
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f)); T(agoText(Day.of(r.ts), m.today) + " · " + timeText(r.ts), Ui.t.small, Ui.c.muted, Modifier.padding(bottom = 3.dp))
+            GapW(10.dp); T(agoText(Day.of(r.ts), m.today) + " · " + timeText(r.ts), Ui.t.small, Ui.c.muted, Modifier.weight(1f).padding(bottom = 3.dp), TextAlign.End)
         }
         Gap(6.dp)
         Trend(remember(l, kind) { l.map { Dot(it.ts, when (kind) { 1 -> it.amp!!; 2 -> it.be!!; else -> it.rate }, it.moved) } }, at, { v -> when (kind) { 1 -> "${v.roundToInt()}°"; 2 -> fix(v, 2); else -> rateText(v, if (v % 1.0 == 0.0) 0 else 1).let { if (v == 0.0) "0" else it } } }, zero = kind == 0, minSpan = when (kind) { 1 -> 30.0; 2 -> 0.3; else -> 4.0 }) { at = it }
@@ -203,14 +208,14 @@ private fun ByPosition(recs: List<Rec>) {
         val lo = min(0.0, l.minOf { it.rate }); val hi = max(0.0, l.maxOf { it.rate }); val c = Ui.c
         for (a in l) Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             PosPic(Pos.of(a.pos) ?: Pos.UP, 28.dp, Ui.c.muted, Ui.c.gold); GapW(10.dp)
-            Column(Modifier.width(92.dp)) { T(posText(a.pos), Ui.t.label, max = 2); T(tx("{0}회", a.total) + " · " + ampText(a.amp), Ui.t.tiny, Ui.c.muted) }
-            Canvas(Modifier.weight(1f).height(26.dp).padding(horizontal = 8.dp)) {
+            Column(Modifier.weight(1f)) { Fit(posText(a.pos), Ui.t.label, max = 2); T(tx("{0}회", a.total) + " · " + ampText(a.amp), Ui.t.tiny, Ui.c.muted) }
+            Canvas(Modifier.weight(1.25f).height(26.dp).padding(horizontal = 8.dp)) {
                 fun x(v: Double) = if (hi == lo) size.width / 2 else ((v - lo) / (hi - lo) * size.width).toFloat()
                 val y = size.height / 2
                 drawLine(c.line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx()); drawLine(c.faint, Offset(x(0.0), y - 9.dp.toPx()), Offset(x(0.0), y + 9.dp.toPx()), 1.dp.toPx())
                 drawLine(c.gold, Offset(x(0.0), y), Offset(x(a.rate), y), 2.dp.toPx()); drawCircle(c.surface, 7.dp.toPx(), Offset(x(a.rate), y)); drawCircle(c.gold, 5.dp.toPx(), Offset(x(a.rate), y))
             }
-            T(rateText(a.rate, 1), Ui.t.numS, modifier = Modifier.width(56.dp), align = TextAlign.End, max = 1)
+            Fit(rateText(a.rate, 1), Ui.t.numS, modifier = Modifier.width(56.dp), align = TextAlign.End)
         }
     }
 }
@@ -222,7 +227,11 @@ private fun Overhaul(w: Watch) {
         T(tx("오버홀"), Ui.t.title)
         if (s == null) { T(tx("구매일이나 마지막 오버홀 날짜를 넣으면 다음 시기를 알려 드립니다."), Ui.t.small, Ui.c.muted); Gap(8.dp); T(tx("날짜 넣기"), Ui.t.label, Ui.c.gold); return@Card }
         Gap(4.dp); T(s.text, Ui.t.bodyB, s.tone.ink()); Gap(10.dp); Meter(s.part, color = if (s.state == Due.OK) Ui.c.brass else s.tone.ink()); Gap(12.dp)
-        for ((n, d) in listOf(tx("구매") to w.bought, tx("스탬핑") to w.stamp, tx("최근 오버홀") to w.service)) if (d != null) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) { T(n, Ui.t.small, Ui.c.muted, Modifier.weight(1f)); T(d.full, Ui.t.small); GapW(8.dp); if (d <= m.today) T(tx("{0} 경과", sinceText(d, m.today)), Ui.t.small, Ui.c.muted) }
+        for ((n, d) in listOf(tx("구매") to w.bought, tx("스탬핑") to w.stamp, tx("최근 오버홀") to w.service)) if (d != null) Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+            val ago = if (d <= m.today) tx("{0} 경과", sinceText(d, m.today)) else ""
+            Fit(n, Ui.t.small, Ui.c.muted, Modifier.weight(1f), max = 2); GapW(8.dp)
+            if (bigText) Column(horizontalAlignment = Alignment.End) { T(d.full, Ui.t.small); if (ago.isNotEmpty()) T(ago, Ui.t.small, Ui.c.muted) } else { T(d.full, Ui.t.small); if (ago.isNotEmpty()) { GapW(8.dp); T(ago, Ui.t.small, Ui.c.muted) } }
+        }
     }
 }
 

@@ -33,9 +33,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -67,19 +70,19 @@ fun App(m: AppModel, back: @Composable (Boolean, () -> Unit) -> Unit = { _, _ ->
     back(m.pages.isNotEmpty() || m.tab != Tab.MEASURE) { m.back() }
     val keep = rememberSaveableStateHolder()
     BoxWithConstraints(Modifier.fillMaxSize().paper()) {
-        val wide = maxWidth >= 600.dp
-        // a phone lying on its side is low: the rail saves the height of the bar
+        // two panes need room for the text as large as the phone shows it; the rail saves height on a phone lying on its side
+        val wide = maxWidth / maxOf(1f, LocalDensity.current.fontScale) >= 600.dp; val rail = maxWidth >= 840.dp || maxHeight < 480.dp && maxWidth >= 560.dp
         Row(Modifier.fillMaxSize()) {
-            if (wide) Rail(m)
+            if (rail) Rail(m)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(if (wide) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(if (rail) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
                     AnimatedContent(m.tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }) { t ->
                         keep.SaveableStateProvider(t) {
                             when (t) { Tab.MEASURE -> MeasureTab(wide); Tab.LIBRARY -> LibraryTab(wide); Tab.WEAR -> WearTab(wide); Tab.LOG -> LogTab(); Tab.MORE -> MoreTab() }
                         }
                     }
                 }
-                if (!wide) Bar(m)
+                if (!rail) Bar(m)
             }
         }
         val top = m.pages.lastOrNull()
@@ -90,7 +93,7 @@ fun App(m: AppModel, back: @Composable (Boolean, () -> Unit) -> Unit = { _, _ ->
         }
         val mv = m.moving; if (mv == AppModel.Moving.RUNS || mv == AppModel.Moving.FAILED) Moving(m, mv)
         val full = tx("저장하지 못했습니다. 휴대폰의 저장 공간을 확인해 주세요."); LaunchedEffect(m.store.failed) { if (m.store.failed) m.say(full) }
-        Toast(m, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (wide || top != null) 14.dp else 78.dp))
+        Toast(m, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (rail || top != null) 14.dp else 78.dp))
     }
 }
 
@@ -134,7 +137,9 @@ private fun Bar(m: AppModel) = Column(Modifier.fillMaxWidth().background(Ui.c.su
 
 @Composable
 private fun Rail(m: AppModel) = Row(Modifier.fillMaxHeight().background(Ui.c.surface)) {
-    Column(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)).width(84.dp).selectableGroup(), Arrangement.spacedBy(4.dp, Alignment.CenterVertically)) { for (t in Tab.entries) Item(m, t, Modifier.fillMaxWidth()) }
+    Box(Modifier.fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)).width(84.dp), Alignment.Center) {
+        Column(Modifier.verticalScroll(rememberScrollState()).selectableGroup(), Arrangement.spacedBy(2.dp)) { for (t in Tab.entries) Item(m, t, Modifier.fillMaxWidth()) }
+    }
     Box(Modifier.fillMaxHeight().width(1.dp).background(Ui.c.line))
 }
 
@@ -143,7 +148,7 @@ private fun Item(m: AppModel, t: Tab, modifier: Modifier) {
     val on = m.tab == t; val bg by animateColorAsState(if (on) Ui.c.tint else Color.Transparent); val fg = if (on) Ui.c.ink else Ui.c.muted
     Column(modifier.selectable(on, remember { MutableInteractionSource() }, null, role = Role.Tab) { m.tab = t }.padding(top = 7.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(54.dp, 30.dp).clip(PILL).background(bg), Alignment.Center) { Ic(t.icon, size = 23.dp, color = if (on) Ui.c.gold else Ui.c.muted) }
-        androidx.compose.foundation.layout.Spacer(Modifier.size(2.dp)); T(t.label, Ui.t.tiny, fg, align = TextAlign.Center, max = 1)
+        androidx.compose.foundation.layout.Spacer(Modifier.size(2.dp)); Fit(t.label, Ui.t.tiny, fg, Modifier.padding(horizontal = 2.dp), TextAlign.Center)
     }
 }
 

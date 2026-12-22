@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -99,14 +99,14 @@ private fun Month(onDay: (Day) -> Unit) {
 private fun DayCell(d: Day, worn: List<Watch>, onDay: (Day) -> Unit) {
     val today = LocalApp.current.today; val now = d == today; val label = d.shortWeek + (if (worn.isEmpty()) "" else ", " + worn.joinToString(", ") { it.name })
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).then(if (d <= today) Modifier.clickable(role = Role.Button) { onDay(d) }.semantics { contentDescription = label } else Modifier).padding(vertical = 3.dp).heightIn(min = 50.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(24.dp, 18.dp).clip(PILL).background(if (now) Ui.c.fill else Color.Transparent), Alignment.Center) { T("${d.day}", Ui.t.tiny, if (now) Ui.c.onFill else if (d > today) Ui.c.faint else Ui.c.muted, max = 1) }
+        Box(Modifier.defaultMinSize(24.dp, 18.dp).clip(PILL).background(if (now) Ui.c.fill else Color.Transparent).padding(horizontal = 4.dp), Alignment.Center) { T("${d.day}", Ui.t.tiny, if (now) Ui.c.onFill else if (d > today) Ui.c.faint else Ui.c.muted, max = 1) }
         Gap(3.dp)
         when (worn.size) {
             0 -> if (d <= today) Box(Modifier.size(30.dp), Alignment.Center) { Box(Modifier.size(4.dp).clip(CircleShape).background(Ui.c.line)) }
             1 -> WatchPic(worn[0], 30.dp)
             else -> Box(Modifier.size(40.dp, 30.dp)) {
                 WatchPic(worn[0], 25.dp, Modifier.align(Alignment.CenterStart)); WatchPic(worn[1], 25.dp, Modifier.align(Alignment.CenterEnd))
-                if (worn.size > 2) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-2).dp).size(16.dp).clip(CircleShape).background(Ui.c.ink), Alignment.Center) { T("+${worn.size - 2}", Ui.t.tiny.copy(fontSize = Ui.t.tiny.fontSize * 0.75f), Ui.c.bg, max = 1) }
+                if (worn.size > 2) Box(Modifier.align(Alignment.TopEnd).offset(3.dp, (-2).dp).size(16.dp).clip(CircleShape).background(Ui.c.ink), Alignment.Center) { T("+${worn.size - 2}", Ui.t.tiny.fixed(9f), Ui.c.bg) }
             }
         }
     }
@@ -135,7 +135,7 @@ private fun Idle() {
     Gap(12.dp)
     Card(pad = PaddingValues(vertical = 14.dp)) {
         T(tx("30일 넘게 안 찬 시계"), Ui.t.title, modifier = Modifier.padding(horizontal = 18.dp)); Gap(4.dp)
-        for (i in l.take(4)) Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { m.open(Page.OfWatch(i.watch.id)) }.padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { WatchPic(i.watch, 34.dp); GapW(12.dp); T(i.watch.name, Ui.t.body, modifier = Modifier.weight(1f), max = 1); GapW(8.dp); T(tx(if (i.never) "기록 후 {0}일째 안 참" else "{0}일째 안 참", i.days), Ui.t.label, Ui.c.muted) }
+        for (i in l.take(4)) Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { m.open(Page.OfWatch(i.watch.id)) }.padding(horizontal = 18.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) { WatchPic(i.watch, 36.dp); GapW(12.dp); Column(Modifier.weight(1f)) { T(i.watch.name, Ui.t.label, max = if (bigText) 2 else 1); T(tx(if (i.never) "기록 후 {0}일째 안 참" else "{0}일째 안 참", i.days), Ui.t.small, Ui.c.muted) }; GapW(6.dp); Ic(Icon.Next, size = 16.dp, color = Ui.c.faint) }
     }
 }
 

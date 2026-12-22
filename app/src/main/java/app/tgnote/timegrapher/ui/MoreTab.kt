@@ -176,7 +176,7 @@ fun Tips(short: Boolean = false) {
         tx("태엽은 충분히") to tx("태엽이 풀려 있으면 진폭이 낮게 나옵니다."),
         tx("끝날 때까지 그대로") to tx("재는 동안 시계와 폰을 움직이지 마세요."))
     Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-        l.take(if (short) 3 else 5).forEachIndexed { i, (a, b) -> Row { Box(Modifier.size(28.dp).clip(CircleShape).background(Ui.c.tint), Alignment.Center) { T("${i + 1}", Ui.t.numXs, Ui.c.gold) }; GapW(13.dp); Column(Modifier.weight(1f).padding(top = 2.dp)) { T(a, Ui.t.bodyB); T(b, Ui.t.small, Ui.c.muted) } } }
+        l.take(if (short) 3 else 5).forEachIndexed { i, (a, b) -> Row { Box(Modifier.size(28.dp).clip(CircleShape).background(Ui.c.tint), Alignment.Center) { T("${i + 1}", Ui.t.numXs.fixed(), Ui.c.gold) }; GapW(13.dp); Column(Modifier.weight(1f).padding(top = 2.dp)) { T(a, Ui.t.bodyB); T(b, Ui.t.small, Ui.c.muted) } } }
     }
 }
 

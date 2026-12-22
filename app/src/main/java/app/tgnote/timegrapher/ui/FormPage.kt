@@ -49,7 +49,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -106,7 +105,7 @@ private class Draft(val old: Watch?, id: String) {
     /** the name was filled in from the model and may follow it */
     var auto = old == null
     val laOk get() = la.replace(',', '.').toDoubleOrNull()?.let { it in LA_MIN..LA_MAX } == true
-    fun done() = w.copy(name = w.name.trim(), la = la.replace(',', '.').toDoubleOrNull() ?: LA_USUAL, price = price.toLongOrNull() ?: 0, memo = w.memo.trim())
+    fun done() = w.copy(name = w.name.trim().replace(Regex("\\s+"), " "), la = la.replace(',', '.').toDoubleOrNull() ?: LA_USUAL, price = price.toLongOrNull() ?: 0, memo = w.memo.trim())
     val changed get() = done() != start || !laOk
 
     fun pick(m: CatModel?) {
@@ -140,7 +139,7 @@ fun FormPage(id: String?) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 560.dp).padding(horizontal = SIDE).padding(top = 6.dp, bottom = 30.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.clip(CircleShape).clickable(role = Role.Button, onClickLabel = tx("시계 사진")) { sheet = "photo" }) { PhotoOrDial(w.photo, w.dial, 132.dp, crown = false) }
+                    val pic = tx("시계 사진"); Box(Modifier.clip(CircleShape).semantics { contentDescription = pic }.clickable(role = Role.Button, onClickLabel = tx(if (w.photo.isEmpty()) "사진 넣기" else "사진 바꾸기")) { sheet = "photo" }) { PhotoOrDial(w.photo, w.dial, 132.dp, crown = false) }
                     TextBtn(tx(if (w.photo.isEmpty()) "사진 넣기" else "사진 바꾸기"), icon = Icon.Camera) { sheet = "photo" }
                     if (w.photo.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                         for (x in DIALS) { val on = x.key == w.dial; Box(Modifier.size(42.dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { d.w = d.w.copy(dial = x.key) }.semantics { contentDescription = x.name }, Alignment.Center) { if (on) Box(Modifier.size(38.dp).border(2.dp, Ui.c.fill, CircleShape)); Box(Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(listOf(x.hi, x.lo))).border(1.dp, Ui.c.brassEdge.copy(alpha = 0.6f), CircleShape)) } }

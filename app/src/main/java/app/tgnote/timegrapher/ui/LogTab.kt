@@ -31,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -50,7 +49,6 @@ import app.tgnote.timegrapher.core.rateText
 import app.tgnote.timegrapher.core.timeText
 import app.tgnote.timegrapher.core.tx
 import app.tgnote.timegrapher.data.Pos
-import app.tgnote.timegrapher.data.Rec
 import app.tgnote.timegrapher.data.Watch
 import app.tgnote.timegrapher.logic.SNR_MIN
 import kotlin.math.roundToInt
@@ -120,7 +118,7 @@ fun RecordSheet(ts: Long, onClose: () -> Unit) {
             else if ((r.snr ?: SNR_MIN) < SNR_MIN) { Gap(10.dp); Banner(Tone.NOTE, tx("소리가 약한 기록이라 평소 값과의 비교와 통계에서 뺍니다.")) }
             Gap(18.dp); T(tx("자세"), Ui.t.label, Ui.c.muted, Modifier.padding(start = 4.dp, bottom = 8.dp))
             PosGrid(Pos.of(r.pos)) { p -> m.store.update(ts) { it.copy(pos = p.key) } }
-            Gap(14.dp); Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { TextBtn(tx("결과 이미지"), icon = Icon.Image) { image = true }; TextBtn(tx("이 기록 삭제"), color = Ui.c.bad, icon = Icon.Trash) { onClose(); m.delete(r) } }
+            Gap(14.dp); Buttons { TextBtn(tx("결과 이미지"), icon = Icon.Image) { image = true }; TextBtn(tx("이 기록 삭제"), color = Ui.c.bad, icon = Icon.Trash) { onClose(); m.delete(r) } }
         }
     }
 }

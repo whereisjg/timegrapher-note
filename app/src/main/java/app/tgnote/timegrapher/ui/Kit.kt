@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,9 +34,12 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -59,17 +61,22 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import app.tgnote.timegrapher.core.tx
 
@@ -89,6 +96,29 @@ fun T(s: String, style: TextStyle = Ui.t.body, color: Color = Ui.c.ink, modifier
 @Composable
 fun T(s: AnnotatedString, style: TextStyle = Ui.t.body, color: Color = Ui.c.ink, modifier: Modifier = Modifier, align: TextAlign? = null) = Text(s, modifier, color, style = style, textAlign = align)
 
+/** A text in a narrow place: gets smaller, down to 70 % of its normal size, before a word is broken or its only line is cut off. */
+@Composable
+fun Fit(s: String, style: TextStyle = Ui.t.num, color: Color = Ui.c.ink, modifier: Modifier = Modifier, align: TextAlign? = null, max: Int = 1) {
+    val shown = words(s)
+    BasicText(shown, if (shown == s) modifier else modifier.semantics { text = AnnotatedString(s) }, style.merge(color = color, textAlign = align ?: TextAlign.Unspecified), maxLines = max, overflow = TextOverflow.Ellipsis, autoSize = Shrink(style.fontSize, max == 1))
+}
+private data class Shrink(val full: TextUnit, val line: Boolean) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
+        val least = 0.7f / maxOf(1f, fontScale); var k = 1f
+        while (k > least) { val l = performLayout(constraints, text, full * k); if (!(line && l.hasVisualOverflow) && !broken(l, text.text)) return full * k; k -= 0.05f }
+        return full * least
+    }
+    /** a line ends inside a word; Chinese and Japanese may break anywhere */
+    private fun broken(l: TextLayoutResult, s: String) = (0 until l.lineCount - 1).any { i -> val e = l.getLineEnd(i); e in 1 until s.length && tied(s[e - 1]) && tied(s[e]) }
+    private fun tied(c: Char) = c in '\uAC00'..'\uD7A3' || c == '\uFEFF' || c == '\u2060' || c.isLetterOrDigit() && c.code < 0x500
+}
+
+/** the phone is set to large text: rows need another arrangement */
+val bigText: Boolean @Composable get() = LocalDensity.current.fontScale > 1.15f
+/** the same size whatever the phone's text size is, for a digit in a small circle */
+@Composable
+fun TextStyle.fixed(size: Float = fontSize.value): TextStyle = with(LocalDensity.current) { copy(fontSize = size.dp.toSp(), lineHeight = (size * 1.3f).dp.toSp()) }
+
 @Composable
 fun Ic(icon: ImageVector, label: String? = null, size: Dp = 22.dp, color: Color = Ui.c.ink, modifier: Modifier = Modifier) = androidx.compose.material3.Icon(icon, label, modifier.size(size), color)
 
@@ -106,7 +136,7 @@ fun Card(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: Co
 fun Heading(s: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) =
     Row(modifier.fillMaxWidth().padding(start = 4.dp).heightIn(min = 36.dp), verticalAlignment = Alignment.CenterVertically) {
         T(s, Ui.t.title, modifier = Modifier.weight(1f).semantics { heading() })
-        if (action != null) Row(Modifier.clip(PILL).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { T(action, Ui.t.label, Ui.c.gold); Ic(Icon.Next, size = 15.dp, color = Ui.c.gold) }
+        if (action != null) Row(Modifier.heightIn(min = 44.dp).clip(PILL).clickable(role = Role.Button, onClick = onAction).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { T(action, Ui.t.label, Ui.c.gold); Ic(Icon.Next, size = 15.dp, color = Ui.c.gold) }
     }
 
 // ---- buttons ----
@@ -146,12 +176,20 @@ fun TextBtn(s: String, modifier: Modifier = Modifier, color: Color = Ui.c.gold, 
 fun IconBtn(icon: ImageVector, label: String, modifier: Modifier = Modifier, color: Color = Ui.c.ink, size: Dp = 23.dp, onClick: () -> Unit) =
     Box(modifier.size(46.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick), Alignment.Center) { Ic(icon, label, size, color) }
 
+/** buttons side by side where their texts fit, otherwise one below the other */
+@Composable
+fun Buttons(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Layout(content, modifier.fillMaxWidth()) { ms, c ->
+    val g = 10.dp.roundToPx(); val n = ms.size; val each = (c.maxWidth - g * (n - 1)) / n; val row = ms.all { it.maxIntrinsicWidth(Constraints.Infinity) <= each }
+    val w = if (row) each else c.maxWidth; val h = if (row) ms.maxOf { it.minIntrinsicHeight(w) } else 0; val ps = ms.map { it.measure(Constraints(w, w, h)) }
+    layout(c.maxWidth, if (row) ps.maxOf { it.height } else ps.sumOf { it.height } + g * (n - 1)) { var at = 0; for (p in ps) { if (row) p.placeRelative(at, 0) else p.placeRelative(0, at); at += g + if (row) p.width else p.height } }
+}
+
 /** small round button with its name below (secondary actions in a row) */
 @Composable
 fun RowScope.Tool(icon: ImageVector, s: String, on: Boolean = true, onClick: () -> Unit) =
     Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(enabled = on, role = Role.Button, onClick = onClick).padding(vertical = 8.dp, horizontal = 4.dp).alpha(if (on) 1f else 0.45f), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(44.dp).clip(CircleShape).background(Ui.c.tint), Alignment.Center) { Ic(icon, size = 21.dp, color = Ui.c.gold) }
-        Gap(6.dp); T(s, Ui.t.tiny, Ui.c.muted, align = TextAlign.Center)
+        Gap(6.dp); Fit(s, Ui.t.tiny, Ui.c.muted, align = TextAlign.Center, max = 2)
     }
 
 // ---- choices ----
@@ -170,7 +208,7 @@ fun <V> Segments(items: List<Pair<V, String>>, now: V, modifier: Modifier = Modi
     Row(modifier.fillMaxWidth().clip(PILL).background(Ui.c.tint).padding(3.dp).selectableGroup(), Arrangement.spacedBy(2.dp)) {
         for ((v, s) in items) {
             val on = v == now; val bg by animateColorAsState(if (on) Ui.c.raised else Color.Transparent)
-            Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(PILL).background(bg).then(if (on) Modifier.border(1.dp, Ui.c.line, PILL) else Modifier).selectable(on, role = Role.RadioButton) { onPick(v) }.padding(horizontal = 6.dp, vertical = 8.dp), Alignment.Center) { T(s, Ui.t.label, if (on) Ui.c.ink else Ui.c.muted, align = TextAlign.Center, max = 2) }
+            Box(Modifier.weight(1f).heightIn(min = 40.dp).clip(PILL).background(bg).then(if (on) Modifier.border(1.dp, Ui.c.line, PILL) else Modifier).selectable(on, role = Role.RadioButton) { onPick(v) }.padding(horizontal = 6.dp, vertical = 8.dp), Alignment.Center) { Fit(s, Ui.t.label, if (on) Ui.c.ink else Ui.c.muted, align = TextAlign.Center, max = 2) }
         }
     }
 
@@ -180,8 +218,9 @@ fun <V> Segments(items: List<Pair<V, String>>, now: V, modifier: Modifier = Modi
 fun ListRow(title: String, sub: String? = null, icon: ImageVector? = null, modifier: Modifier = Modifier, value: String? = null, color: Color = Ui.c.ink, onClick: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) =
     Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier).padding(horizontal = 18.dp, vertical = 13.dp).heightIn(min = 30.dp), verticalAlignment = Alignment.CenterVertically) {
         if (icon != null) { Ic(icon, size = 22.dp, color = if (color == Ui.c.ink) Ui.c.gold else color); GapW(15.dp) }
-        Column(Modifier.weight(1f)) { T(title, Ui.t.body, color); if (sub != null) T(sub, Ui.t.small, Ui.c.muted) }
-        if (value != null) { GapW(10.dp); T(value, Ui.t.label, Ui.c.muted, Modifier.widthIn(max = 170.dp), TextAlign.End) }
+        val under = value != null && value.length > 7 && bigText
+        Column(Modifier.weight(1f)) { T(title, Ui.t.body, color); if (sub != null) T(sub, Ui.t.small, Ui.c.muted); if (under) T(value!!, Ui.t.label, Ui.c.gold) }
+        if (value != null && !under) { GapW(10.dp); T(value, Ui.t.label, Ui.c.muted, Modifier.widthIn(max = 170.dp), TextAlign.End) }
         if (end != null) { GapW(12.dp); end() } else if (onClick != null) { GapW(6.dp); Ic(Icon.Next, size = 16.dp, color = Ui.c.faint) }
     }
 
@@ -202,7 +241,7 @@ fun Rows(modifier: Modifier = Modifier, vararg rows: (@Composable () -> Unit)?) 
 
 @Composable
 fun Stat(name: String, value: String, modifier: Modifier = Modifier, style: TextStyle = Ui.t.num, align: Alignment.Horizontal = Alignment.CenterHorizontally) =
-    Column(modifier, horizontalAlignment = align) { T(value, style, align = if (align == Alignment.CenterHorizontally) TextAlign.Center else null, max = 1); Gap(1.dp); T(name, Ui.t.tiny, Ui.c.muted, align = if (align == Alignment.CenterHorizontally) TextAlign.Center else null) }
+    Column(modifier.padding(start = if (align == Alignment.Start) 0.dp else 3.dp, end = if (align == Alignment.Start) 8.dp else 3.dp), horizontalAlignment = align) { val a = if (align == Alignment.CenterHorizontally) TextAlign.Center else null; Fit(value, style, align = a); Gap(1.dp); Fit(name, Ui.t.tiny, Ui.c.muted, align = a, max = 2) }
 
 enum class Tone { NOTE, OK, WARN, BAD }
 @Composable fun Tone.ink() = when (this) { Tone.NOTE -> Ui.c.gold; Tone.OK -> Ui.c.ok; Tone.WARN -> Ui.c.warn; Tone.BAD -> Ui.c.bad }
@@ -235,7 +274,7 @@ fun Field(value: String, label: String, modifier: Modifier = Modifier, hint: Str
         BasicTextField(value, onChange, Modifier.fillMaxWidth().semantics { if (label.isNotEmpty()) set(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription, listOf(label)) }, textStyle = Ui.t.body.copy(color = Ui.c.ink), singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else 8, cursorBrush = SolidColor(Ui.c.fill), keyboardOptions = keys, keyboardActions = done, visualTransformation = look) { inner ->
             Row(Modifier.heightIn(min = 50.dp).clip(RoundedCornerShape(14.dp)).background(Ui.c.raised).border(1.dp, if (error != null) Ui.c.bad else Ui.c.line, RoundedCornerShape(14.dp)).padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (lead != null) { Ic(lead, size = 19.dp, color = Ui.c.faint); GapW(10.dp) }
-                Box(Modifier.weight(1f)) { if (value.isEmpty() && hint.isNotEmpty()) T(hint, Ui.t.body, Ui.c.faint, max = if (lines == 1) 1 else 4); inner() }
+                Box(Modifier.weight(1f)) { if (value.isEmpty() && hint.isNotEmpty()) Fit(hint, Ui.t.body, Ui.c.faint, max = if (lines == 1) 1 else 4); inner() }
                 if (unit != null) { GapW(8.dp); T(unit, Ui.t.label, Ui.c.muted) }
             }
         }
@@ -247,7 +286,7 @@ fun Field(value: String, label: String, modifier: Modifier = Modifier, hint: Str
 fun PickField(value: String, label: String, modifier: Modifier = Modifier, hint: String = "", icon: ImageVector = Icon.Down, onClick: () -> Unit) = Column(modifier) {
     if (label.isNotEmpty()) T(label, Ui.t.label, Ui.c.muted, Modifier.padding(start = 4.dp, bottom = 6.dp))
     Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(14.dp)).background(Ui.c.raised).border(1.dp, Ui.c.line, RoundedCornerShape(14.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 15.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        T(value.ifEmpty { hint }, Ui.t.body, if (value.isEmpty()) Ui.c.faint else Ui.c.ink, Modifier.weight(1f)); GapW(8.dp); Ic(icon, size = 17.dp, color = Ui.c.gold)
+        Fit(value.ifEmpty { hint }, Ui.t.body, if (value.isEmpty()) Ui.c.faint else Ui.c.ink, Modifier.weight(1f), max = 3); GapW(8.dp); Ic(icon, size = 17.dp, color = Ui.c.gold)
     }
 }
 
@@ -283,7 +322,7 @@ fun Ask(title: String, text: String?, yes: String, danger: Boolean = false, onNo
 fun TopBar(title: String, onBack: () -> Unit, close: Boolean = false, end: @Composable RowScope.() -> Unit = {}) =
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         IconBtn(if (close) Icon.Close else Icon.Back, if (close) tx("닫기") else tx("뒤로"), onClick = onBack)
-        T(title, Ui.t.title, modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() }, max = 1); end()
+        Fit(title, Ui.t.title, modifier = Modifier.weight(1f).padding(horizontal = 6.dp).semantics { heading() }); end()
     }
 
 /** big title of a tab */
