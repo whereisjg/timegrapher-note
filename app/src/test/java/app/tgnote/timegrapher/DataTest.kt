@@ -1,0 +1,87 @@
+package app.tgnote.timegrapher
+
+import app.tgnote.timegrapher.core.*
+import app.tgnote.timegrapher.data.*
+import java.io.File
+import java.time.LocalDate
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+class DataTest {
+    private val dir = File(System.getProperty("java.io.tmpdir"), "wn-test-${System.nanoTime()}")
+    @Before fun assets() { Catalog.load(asset("catalog.json")); Lang.load(asset("i18n.json")); Lang.code = "ko" }
+
+    @Test fun days() {
+        var d = LocalDate.of(1995, 1, 1)
+        while (d.year < 2060) {
+            val x = Day.of(d.year, d.monthValue, d.dayOfMonth)
+            assertEquals(d.toEpochDay().toInt(), x.n); assertEquals(d.toString(), x.iso); assertEquals(x, Day.parse(x.iso)); assertEquals(d.dayOfWeek.value % 7, x.weekday)
+            assertEquals(d.plusMonths(7).toEpochDay().toInt(), x.plusMonths(7).n); assertEquals(d.minusMonths(14).toEpochDay().toInt(), x.plusMonths(-14).n)
+            d = d.plusDays(11)
+        }
+        assertNull(Day.parse("2026-02-30")); assertNull(Day.parse("2026-2-3")); assertNull(Day.parse("")); assertNull(Day.parse(null))
+        assertEquals(5, Day.months(Day.of(2026, 1, 31), Day.of(2026, 7, 30)))
+    }
+
+    @Test fun texts() {
+        assertEquals("+5.24", rateText(5.238)); assertEquals("−1.35", rateText(-1.35)); assertEquals("+0.00", rateText(-0.002)); assertEquals("−10.7", rateText(-10.67, 1))
+        assertEquals("3년 8개월", monthsText(44)); assertEquals("2년", monthsText(24)); assertEquals("12일", sinceText(Day.of(2026, 12, 1), Day.of(2026, 12, 13)))
+        Lang.code = "en"; assertEquals("Measure", tx("측정")); assertEquals("없는 문구 7", tx("없는 문구 {0}", 7)); assertEquals("21,600", intText(21600))
+        Lang.code = "de"; assertEquals("21.600", intText(21600))
+    }
+
+    /** what the first (HTML) version wrote */
+    private val old = """{"app":"watchnote","v":1,"at":"2026-12-22T02:20:00.000Z","cal":"1.5",
+      "watches":[{"id":"w1732000000000","name":"카키","mov":"21600|52","bph":"21600","la":52,"stamp":"","bought":"2024-03-02","price":890000,"service":"","svcYears":5,"photo":"","dial":"black","memo":"메모"},
+        {"id":"w2","name":"문워치","model":"omega-speedmaster-professional","mov":"om3861|21600|38","bph":"auto","la":38,"photo":"javascript:alert(1)"},{"id":7,"name":"번호가 틀림"},{"id":"w2","name":"같은 번호"},null],
+      "log":[{"ts":1734800000000,"wid":"w2","watch":"문워치","pos":"6시 아래","rate":1.5,"amp":null,"be":"x","bph":21600,"snr":80},{"ts":1734000000000,"watch":"카키","pos":"다이얼 위","rate":-0.8,"rateErr":0.1,"amp":297,"be":0.46,"bph":21600,"mv":1},{"ts":5,"rate":"많이"}],
+      "wear":[{"d":"2026-12-01","wid":"w2"},{"d":"2026-11-30","wid":"w2"},{"d":"어제","wid":"w2"}]}"""
+
+    @Test fun oldBackup() {
+        val b = Backup.read(old)!!
+        assertEquals(listOf("카키", "문워치"), b.watches.map { it.name }); assertEquals(1.5, b.cal!!, 0.0); assertEquals(1797906000000L, b.at)
+        val (k, m) = b.watches
+        assertEquals("miyota8|21600|52", k.mov); assertEquals(21600, k.bph); assertEquals(Day.of(2024, 3, 2), k.bought); assertNull(k.service); assertEquals(890000L, k.price)
+        assertEquals("om3861|21600|36", m.mov); assertEquals(36.0, m.la, 0.0); assertNull(m.bph); assertEquals("", m.photo); assertEquals("ivory", m.dial)
+        val s = Store(dir); assertFalse(s.exists); s.replace(b)
+        assertEquals(listOf(1734000000000, 1734800000000), s.log.map { it.ts })
+        assertEquals("w1732000000000", s.log[0].wid); assertTrue(s.log[0].moved); assertNull(s.log[1].be)   // the name found its watch
+        assertEquals(listOf("2026-11-30", "2026-12-01"), s.wear.map { it.day.iso }); assertEquals(1.5, s.settings.cal, 0.0)
+        s.flush(); val r = Store(dir)
+        assertTrue(r.exists); assertEquals(s.watches, r.watches); assertEquals(s.log, r.log); assertEquals(s.wear, r.wear); assertEquals(s.settings, r.settings)
+        val again = Backup.read(Backup.write(r, 1797906000000L))!!
+        assertEquals(r.watches, again.watches); assertEquals(r.log, again.log); assertEquals(r.wear, again.wear); assertEquals(1797906000000L, again.at)
+        assertNull(Backup.read("{}")); assertNull(Backup.read("사진")); assertNull(Backup.read("""{"app":"watchnote","watches":{}}"""))
+    }
+
+    @Test fun merging() {
+        val s = Store(dir); val b = Backup.read(old)!!
+        s.put(Watch("w9", "새 시계")); s.add(Rec(1797000000000, "w9", "새 시계", Pos.UP.key, 3.0)); s.toggleWear(Day.of(2026, 12, 1), "w9")
+        s.merge(b); s.merge(b)   // a second try changes nothing
+        assertEquals(listOf("새 시계", "카키", "문워치"), s.watches.map { it.name }); assertEquals(3, s.log.size); assertEquals(3, s.wear.size); assertTrue(s.log.zipWithNext().all { (a, c) -> a.ts < c.ts })
+    }
+
+    @Test fun editing() {
+        val s = Store(dir); s.put(Watch("a", "하나")); s.put(Watch("b", "둘")); s.add(Rec(10, "a", "하나", Pos.UP.key, 1.0)); s.add(Rec(20, "b", "둘", Pos.UP.key, 2.0))
+        s.put(s.watch("a")!!.copy(name = "하나 새 이름")); assertEquals(listOf("하나 새 이름", "둘"), s.log.map { it.watch })
+        val a = s.watch("a")!!; s.remove("a"); assertEquals(2, s.log.size); s.restore(a, 0); assertEquals(listOf("a", "b"), s.watches.map { it.id })
+        s.set { it.copy(queue = listOf(Queued(10, "{}"), Queued(20, "{}"))) }; s.delete(setOf(10L)); assertEquals(listOf(20L), s.log.map { it.ts }); assertEquals(listOf(20L), s.settings.queue.map { it.ts })
+        s.move("b", 0); assertEquals(listOf("b", "a"), s.watches.map { it.id }); assertFalse(s.failed)
+        s.flush(); assertEquals(s.settings, Store(dir).settings)
+    }
+
+    @Test fun unreadableFileIsKept() {
+        dir.mkdirs(); File(dir, "log.json").writeText("[{\"ts\":"); val s = Store(dir)
+        assertTrue(s.log.isEmpty()); assertTrue(File(dir, "log.json.bad").exists())
+    }
+
+    @Test fun catalogue() {
+        assertTrue(Catalog.models.size > 100); assertTrue(Catalog.models.all { it.movs.isNotEmpty() }); assertEquals(Catalog.models.size, Catalog.models.map { it.id }.distinct().size)
+        assertEquals("u-hamiltonkhakipioneer", Catalog.customKey("Hamilton Khaki Pioneer")); assertEquals("u-k" + customHash("세이코알피니스트"), Catalog.customKey("세이코 알피니스트"))
+        assertFalse(Catalog.labelOk("me@home")); assertFalse(Catalog.labelOk("전화 01012345678")); assertTrue(Catalog.labelOk("Seiko 5 (SNK809)"))
+    }
+    private fun customHash(t: String): String { var h = 2166136261L; for (c in t) h = ((h xor c.code.toLong()) * 16777619L) and 0xffffffffL; return h.toString(36) }
+}
+
+fun asset(name: String): String = generateSequence(File("").absoluteFile) { it.parentFile }.flatMap { sequenceOf(File(it, "src/main/assets/$name"), File(it, "app/src/main/assets/$name")) }.first { it.exists() }.readText()

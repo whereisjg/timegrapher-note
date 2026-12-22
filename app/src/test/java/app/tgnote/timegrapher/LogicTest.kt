@@ -1,0 +1,101 @@
+package app.tgnote.timegrapher
+
+import app.tgnote.timegrapher.core.Day
+import app.tgnote.timegrapher.core.Lang
+import app.tgnote.timegrapher.data.*
+import app.tgnote.timegrapher.logic.*
+import java.io.ByteArrayOutputStream
+import java.io.File
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.exp
+import kotlin.math.sin
+import kotlin.random.Random
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Before
+import org.junit.Test
+
+class LogicTest {
+    private val today = Day.of(2026, 12, 22)
+    @Before fun assets() { Catalog.load(asset("catalog.json")); Lang.load(asset("i18n.json")); Lang.code = "ko" }
+    private fun rec(n: Int, rate: Double, pos: Pos = Pos.UP, amp: Double? = 290.0, be: Double? = 0.1, moved: Boolean = false) = Rec(1_790_000_000_000 + n * 86_400_000L, "w", "시계", pos.key, rate, 0.1, amp, be, 28800, 200, moved)
+
+    @Test fun averages() {
+        val l = listOf(rec(0, 90.0), rec(1, 1.0), rec(2, 2.0), rec(3, 3.0), rec(4, 4.0), rec(5, 5.0), rec(6, 70.0, moved = true), rec(7, -3.0, Pos.H6))
+        val a = average(l, Pos.UP.key)!!; assertEquals(3.0, a.rate, 1e-9); assertEquals(5, a.n); assertEquals(7, a.total); assertEquals(1.5811, a.spread!!, 1e-3)
+        assertEquals(-3.0, headline(l)!!.rate, 0.0); assertEquals(0.1, headline(l)!!.spread!!, 0.0); assertEquals(listOf(Pos.UP.key, Pos.H6.key), byPosition(l).map { it.pos }); assertNull(headline(emptyList()))
+    }
+
+    @Test fun health() {
+        val base = List(6) { rec(it, 5.0 + it % 2) }
+        assertNull(healthOf(base)); assertEquals(Sign.RECHECK, healthOf(base + rec(7, 25.0))!!.sign)
+        assertEquals(Sign.FASTER, healthOf(base + rec(7, 25.0) + rec(8, 26.0))!!.sign); assertEquals(Sign.RATE, healthOf(base + rec(7, -25.0) + rec(8, -26.0))!!.sign)
+        assertEquals(Sign.AMP, healthOf(base + rec(7, 5.0, amp = 200.0) + rec(8, 5.0, amp = 210.0))!!.sign); assertEquals(Sign.BEAT, healthOf(base + rec(7, 5.0, be = 2.0) + rec(8, 5.0, be = 2.0))!!.sign)
+        assertNull(healthOf(base + rec(7, 25.0, moved = true)))
+    }
+
+    @Test fun service() {
+        fun w(s: String) = Watch("w", "시계", service = Day.parse(s))
+        assertNull(serviceOf(Watch("w", "시계"), today)); assertNull(serviceOf(w("2027-01-01"), today))
+        assertEquals(Due.OK, serviceOf(w("2024-01-01"), today)!!.state)
+        assertEquals(Due.OK, serviceOf(w("2022-06-23"), today)!!.state); assertEquals(Due.SOON, serviceOf(w("2022-06-22"), today)!!.state)   // six months before, the day of the reminder
+        assertEquals(Due.SOON, serviceOf(w("2021-12-22"), today)!!.state); assertEquals(Due.OVER, serviceOf(w("2021-12-21"), today)!!.state)
+        assertEquals(12, serviceOf(w("2020-12-10"), today)!!.months)
+        val a = org.json.JSONArray(Alerts.overhaul(listOf(w("2022-08-01"), w("2020-01-01")), today.n * 86_400_000L)); assertEquals(2, a.length()); assertTrue(a.getJSONObject(0).getLong("at") < a.getJSONObject(1).getLong("at"))
+    }
+
+    @Test fun wear() {
+        val ws = listOf(Watch("a", "가", price = 1000), Watch("b", "나"), Watch("w1797000000000", "새것"))
+        val log = (0..99).map { Worn(today + -it, if (it % 10 == 0) "b" else "a") }.sortedBy { it.day } + Worn(today, "지운 시계")
+        val s = WearStats(ws, log, today, 30)
+        assertEquals(listOf(27, 3, 0), s.ranking.map { it.second }); assertEquals(30, s.total); assertFalse(s.early)
+        assertTrue(s.rarely.isNotEmpty() && s.rarely.all { it.first.watch.id != "a" && it.first.watch.id != "b" }); assertEquals(1000.0 / 90, s.cost[0].second!!, 1e-9); assertEquals(22, s.months.last().second)
+        assertEquals("a", favourites(ws, log, today, 1)[0].id); assertEquals(0, idleOf(ws[0].copy(id = "b"), log, today)!!.days)
+        val p = JSONObject(Alerts.wear(ws, log.dropLast(1).filter { it.day != today } + Worn(today, "지운 시계"), true, today)); assertEquals("", p.getString("done")); assertEquals(3, p.getJSONArray("watches").length())
+        assertTrue(WearStats(ws, emptyList(), today, 0).empty)
+    }
+
+    /** ticks of a made-up watch: tick and tock differ in loudness, quiet noise */
+    private fun ticks(bph: Int, sec: Int, tock: Double, from: Double = 0.0, sr: Int = 48000): ShortArray {
+        val x = ShortArray(sec * sr); val r = Random(3); val p = sr * 3600.0 / bph
+        for (i in x.indices) x[i] = (r.nextDouble(-20.0, 20.0)).toInt().toShort()
+        var n = 0; while (true) { val t = from * sr + n * p; if (t + 500 >= x.size) break; for (k in 0 until 400) { val i = t.toInt() + k; x[i] = (x[i] + 6000 * (if (n % 2 == 1) tock else 1.0) * exp(-k / 60.0) * sin(2 * PI * 5000 * k / sr)).toInt().toShort() }; n++ }
+        return x
+    }
+    private fun run(l: Live, x: ShortArray) { var i = 0; val c = ShortArray(4800); while (i + 4800 <= x.size && !l.full) { x.copyInto(c, 0, i, i + 4800); l.feed(c, 4800); i += 4800 } }
+
+    @Test fun beatOfTheWatch() {
+        for (bph in listOf(36000, 28800, 25200, 21600, 19800, 18000, 14400)) for (tock in listOf(1.0, 0.45)) for (known in listOf(true, false)) {
+            val per = ArrayList<Double>(); val l = Live(48000, if (known) bph else null, 60) { _, p -> per += p }
+            run(l, ticks(bph, 12, tock, 2.0))
+            assertTrue("$bph $tock $known ${l.start}", l.start in 90_000..(if (known) 110_000 else 300_000)); assertFalse(l.late)
+            assertTrue("$bph $tock $known", per.count { abs(it - 3_600_000.0 / bph) < 0.01 } > 0.9 * per.size && per.size > 20)
+        }
+        val quiet = Live(48000, 28800, 60); run(quiet, ShortArray(48000 * 11) { (it % 7).toShort() }); assertTrue(quiet.late); assertTrue(quiet.start > 0)
+        assertEquals(12.5, Live.needs(28800), 1e-9); assertEquals(16.5, Live.needs(null), 1e-9); assertEquals(16.5, Live.needs(21600), 1e-9)
+    }
+
+    @Test fun wav() {
+        val x = ShortArray(100_001) { (it * 37 % 60000 - 30000).toShort() }; val o = ByteArrayOutputStream(); Wav.write(o, x, 44100)
+        val s = Wav.read(o.toByteArray(), 60)!!; assertEquals(44100, s.sr); assertEquals(x.size, s.x.size); assertTrue(x.indices.all { s.x[it] == x[it] / 32768f })
+        assertEquals(44100, Wav.read(o.toByteArray(), 1)!!.x.size); assertNull(Wav.read(ByteArray(100), 60)); assertNull(Wav.read("RIFF".toByteArray(), 60))
+    }
+
+    @Test fun sharing() = runBlocking {
+        val dir = File(System.getProperty("java.io.tmpdir"), "wn-share-${System.nanoTime()}"); val s = Store(dir); val sent = ArrayList<Pair<String, String>>(); var answer = "true"
+        val sh = Share(s, CoroutineScope(Dispatchers.Default)) { fn, b -> synchronized(sent) { sent += fn to b }; if (answer == "offline") throw java.io.IOException() else answer }
+        s.put(Watch("w", "시계", model = "tudor-black-bay-58", mov = "mt54|28800|")); s.add(rec(0, 5.123)); s.add(rec(1, 4.0, moved = true)); s.add(rec(2, 400.0, amp = 500.0, be = 20.0)); s.add(rec(3, 3.0, amp = 500.0).copy(snr = 30)); s.add(rec(4, 2.0, amp = 400.0))
+        sh.offer(s.log[0]); delay(100); assertTrue(sent.isEmpty())                       // off: nothing leaves the phone
+        assertEquals(2, sh.switch(true)); delay(300)
+        assertEquals(2, sent.size); val b = JSONObject(sent[0].second); assertEquals("mt54", b.getString("p_movement")); assertEquals("flat", b.getString("p_cls")); assertEquals(5.12, b.getDouble("p_rate"), 1e-6); assertEquals("tudor-black-bay-58", b.getString("p_model"))
+        assertTrue(JSONObject(sent[1].second).isNull("p_amp")); assertFalse(sent[0].second.contains("시계")); assertEquals(listOf(true, false, false, false, true), s.log.map { it.shared }); assertTrue(s.settings.queue.isEmpty())
+        answer = "false"; val r = rec(9, 1.0); s.add(r); repeat(4) { if (it == 0) sh.offer(r) else sh.flush(); delay(100) }; assertEquals(4, s.settings.queue[0].tries); sh.flush(); delay(100); assertTrue(s.settings.queue.isEmpty())
+        answer = "offline"; val q = rec(10, 1.0); s.add(q); sh.offer(q); delay(100); assertEquals(0, s.settings.queue[0].tries); assertNull(sh.forget())
+        sh.switch(false); assertTrue(s.settings.queue.isEmpty()); val n = sent.size; sh.offer(rec(11, 1.0)); sh.flush(); delay(50); assertEquals(n, sent.size)
+    }
+}
