@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextMeasurer
@@ -66,7 +67,9 @@ fun Trend(dots: List<Dot>, picked: Int, label: (Double) -> String, modifier: Mod
     if (dots.isEmpty()) return
     val t0 = dots.first().ts; val t1 = max(dots.last().ts, t0 + 1)
     val lo0 = dots.minOf { it.v }; val hi0 = dots.maxOf { it.v }; val mid = (lo0 + hi0) / 2; val half = max((hi0 - lo0) / 2 * 1.18, minSpan / 2); val lo = mid - half; val hi = mid + half
-    val left = 46.dp; val right = 12.dp; val bottom = 24.dp; val top = 10.dp
+    val step = niceStep((hi - lo) / 3.4); val marks = generateSequence(ceil(lo / step) * step) { it + step }.takeWhile { it <= hi }.map { (if (abs(it) < step / 1e6) 0.0 else it).let { v -> v to label(v) } }.toList()
+    val wide = marks.map { tm.measure(it.second, st, softWrap = false).size }   // the numbers get the room they need, also in large type
+    val (left, line) = with(LocalDensity.current) { wide.maxOf { it.width }.toDp() + 8.dp to wide[0].height.toDp() }; val right = 12.dp; val bottom = line + 8.dp; val top = 10.dp
     fun fx(t: Long) = if (dots.size == 1) 0.5f else ((t - t0).toDouble() / (t1 - t0)).toFloat()
     Canvas(modifier.fillMaxWidth().height(height).semantics { contentDescription = desc }.pointerInput(dots) {
         fun at(x: Float) { val f = (x - left.toPx()) / (size.width - left.toPx() - right.toPx()); onPick(dots.indices.minBy { abs(fx(dots[it].ts) - f) }) }
@@ -79,13 +82,12 @@ fun Trend(dots: List<Dot>, picked: Int, label: (Double) -> String, modifier: Mod
         val L = left.toPx(); val W = size.width - L - right.toPx(); val T = top.toPx(); val H = size.height - T - bottom.toPx()
         fun x(t: Long) = L + fx(t) * W
         fun y(v: Double) = T + ((hi - v) / (hi - lo) * H).toFloat()
-        val step = niceStep((hi - lo) / 3.4); var v = ceil(lo / step) * step
-        while (v <= hi) {
-            val z = zero && abs(v) < step / 1e6
+        for ((v, s) in marks) {
+            val z = zero && v == 0.0
             drawLine(if (z) c.faint else c.line, Offset(L, y(v)), Offset(L + W, y(v)), if (z) 1.3.dp.toPx() else 1.dp.toPx(), pathEffect = if (z) PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())) else null)
-            text(tm, label(if (z) 0.0 else v), st, c.muted, L - 8.dp.toPx(), y(v), 1f); v += step
+            text(tm, s, st, c.muted, L - 8.dp.toPx(), y(v), 1f)
         }
-        val yb = T + H + 15.dp.toPx(); val d0 = Day.of(t0); val d1 = Day.of(t1)
+        val yb = size.height - line.toPx() / 2; val d0 = Day.of(t0); val d1 = Day.of(t1)
         if (d0 == d1) text(tm, d0.tick, st, c.muted, L + W / 2, yb) else {
             text(tm, d0.tick, st, c.muted, L, yb, 0f); text(tm, d1.tick, st, c.muted, L + W, yb, 1f)
             if (d1 - d0 >= 2 && dots.size > 2) text(tm, Day.of(t0 + (t1 - t0) / 2).tick, st, c.muted, L + W / 2, yb)
