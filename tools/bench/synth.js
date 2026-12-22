@@ -1,0 +1,18 @@
+const L=require('./lib'),{isMainThread,parentPort}=require('worker_threads');
+const engs=(process.env.ENG||'old.html').split(',');
+if(!isMainThread){const TG=engs.map(L.load);parentPort.on('message',([i,o])=>{const s=L.sim(o);const out=TG.map(T=>{const t=Date.now();try{const r=T.measure(s.x,s.sr,{bph:o.auto?'auto':String(o.bph),la:o.la,method:'auto'});return{d:r.rate-s.truth,dn:r.rate-o.rate,g:r.fine?r.fine.g:0,e:r.rateErr,da:r.amp==null?null:r.amp-o.amp,db:r.beatErr-Math.abs(o.be),snr:r.snr,nr:r.nr&&Math.max(...r.nr),bph:r.bph,mv:r.moved,shaky:r.snr<6||r.sdMs>2,ms:Date.now()-t}}catch(e){return{err:e.message}}});parentPort.postMessage([i,{o,out}])})}
+else{
+ const n=+process.env.N||24,only=process.env.SET&&process.env.SET.split(',');
+ const B=[14400,18000,19800,21600,25200,28800,36000];
+ const base=(k,i)=>{const r=L.R(1000*k+i+(+process.env.SEED||0)),bph=B[1+Math.floor(r.u()*6)];return{seed:1e5*k+i+7+(+process.env.SEED||0),bph,rate:r.r(-30,40),amp:r.r(210,320),la:[38,49,50,52,52][Math.floor(r.u()*5)],be:r.r(-1.5,1.5),dur:60,noise:.02}};
+ const sets={clean60:b=>b,clean20:b=>({...b,dur:20}),clean13:b=>({...b,dur:17.5}),clean180:b=>({...b,dur:180}),
+  jitter:b=>({...b,jit:.00015,ecc:.0001}),jitter20:b=>({...b,jit:.00015,ecc:.0001,dur:20}),wander:b=>({...b,wander:3,jit:.00008}),wander1:b=>({...b,wander:1,jit:.00008,ecc:.00005}),wander20:b=>({...b,wander:1.5,jit:.00008,ecc:.00005,dur:20}),wander180:b=>({...b,wander:2,jit:.00008,dur:180}),noisy13:b=>({...b,noise:.2,dur:17.5}),
+  noisy:b=>({...b,noise:.12}),noisy2:b=>({...b,noise:.3}),noisy3:b=>({...b,noise:.6}),faint:b=>({...b,noise:1.2}),faint2:b=>({...b,noise:2.5}),faint20:b=>({...b,noise:.8,dur:20}),noisy20:b=>({...b,noise:.12,dur:20}),
+  knocks:b=>({...b,knocks:12}),bumps:b=>({...b,bumps:60}),fast:b=>({...b,rate:b.rate>5?150+b.rate*4:-150+b.rate*4}),loud:b=>({...b,loud:1,la:52}),bigbe:b=>({...b,be:b.be*4,la:52}),loudbe:b=>({...b,loud:1,la:52,be:b.be*3}),b14400:b=>({...b,bph:14400}),auto:b=>({...b,auto:true}),autoall:(b,i)=>({...b,auto:true,bph:B[i%7],noise:.12})};
+ const jobs=[];Object.keys(sets).forEach((k,ki)=>{if(only&&!only.includes(k))return;const m=k==='clean180'?Math.ceil(n/3):n;for(let i=0;i<m;i++)jobs.push({k,...sets[k](base(ki+1,i),i)})});
+ L.pool(__filename,jobs).then(res=>{const f=(v,d=3)=>v==null||!isFinite(v)?'-':v.toFixed(d);
+  console.log('set'.padEnd(9),'eng','n','err','| rate bias  rms   med   p90   max  | cover(|d|<2e) med e | amp med max null | be med max | bphbad mv shaky ms');
+  for(const k of Object.keys(sets)){const r=res.filter(q=>q.o.k===k);if(!r.length)continue;engs.forEach((e,j)=>{const a=r.map(q=>q.out[j]),ok=a.filter((q,i)=>!q.err&&q.bph===r[i].o.bph&&!(process.env.NS&&q.shaky)),s=L.stat(ok.map(q=>q.d)),am=L.stat(ok.map(q=>q.da).filter(v=>v!=null)),be=L.stat(ok.map(q=>q.db));
+   if(process.env.V&&j===engs.length-1)a.forEach((q,i)=>!q.err&&console.log('v',k,(q.nr*100).toFixed(2),q.snr.toFixed(0),r[i].o.amp.toFixed(0),q.da==null?'-':q.da.toFixed(0)));
+   console.log(k.padEnd(9),j,r.length,a.filter(q=>q.err).length,'|',f(s.bias),f(s.rms),f(s.med),f(s.p90),f(s.max,2),'|',f(ok.filter(q=>Math.abs(q.d)<2*q.e).length/ok.length,2),f(L.stat(ok.map(q=>q.e)).med),'|',f(am.med,1),f(am.max,0),ok.filter(q=>q.da==null).length,'|',f(be.med,3),f(be.max,2),'bad',ok.filter(q=>Math.abs(q.db)>.4).length,'|',a.filter((q,i)=>!q.err&&q.bph!==r[i].o.bph).length,ok.filter(q=>q.mv).length,ok.filter(q=>q.shaky).length,'nom',f(L.stat(ok.map(q=>q.dn)).rms),f(ok.filter(q=>Math.abs(q.dn)<2*q.e).length/ok.length,2),'g',JSON.stringify(ok.reduce((a,q)=>(a[q.g]=(a[q.g]||0)+1,a),{})),f(L.stat(ok.map(q=>q.ms)).med,0))})}
+ })}

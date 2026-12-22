@@ -897,11 +897,11 @@ const TG = (() => {
     return (s[s.length - 1] - med) / mad;
   }
 
-  function analyzeFold(x, sr, opts) {
+  function analyzeFold(x, sr, opts, y) {
     const la = opts.la || 52;
     const dur = x.length / sr;
     if (dur < 12) throw new Error(TX`녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.`);
-    const y = highpass(highpass(x, sr, 2000), sr, 2000);
+    y = y || highpass(highpass(x, sr, 2000), sr, 2000);
     // energy envelope, downsampled to ~8 kHz, outliers clipped
     const blk = Math.max(1, Math.round(sr / 4000)), fs = sr / blk;
     const n = Math.floor(y.length / blk);
@@ -923,16 +923,17 @@ const TG = (() => {
         const s = snrOf(foldProfile(e, 0, i1, fs, P2, N));
         if (s > bs * 1.15) { bs = s; bph = c; }
       }
-      // Folding an 18,000 bph watch over 36,000's period lays tic on toc: just as sharp and with twice the folds,
-      // so 36,000 won (synthetic signals, 2026-12-02). Fold over 18,000's period and look a quarter period away from
-      // the loudest point: a real 36,000 watch ticks there too, an 18,000 one is silent there.
-      if (bph === 36000) {
-        const N = Math.round(0.4 * fs), p = foldProfile(e, 0, i1, fs, 0.4, N);
+      // Folding a watch over HALF its true period lays tic on toc: just as sharp and with twice the folds, so 36,000 won
+      // over 18,000 and 28,800 over 14,400. Fold over the slower watch's period and look a quarter period away from the
+      // loudest point: the faster watch ticks there too (its other beat, 36 % at the faintest seen), the slower one is silent.
+      const slow = { 36000: 18000, 28800: 14400 }[bph];
+      if (slow) {
+        const P2 = 7200 / slow, N = Math.round(P2 * fs), p = foldProfile(e, 0, i1, fs, P2, N);
         const med = Array.from(p).sort((a, b) => a - b)[N >> 1];
         let m = 0; for (let b = 1; b < N; b++) if (p[b] > p[m]) m = b;
         const near = (off) => { const w = Math.round(0.02 * fs); let v = -Infinity; for (let k = -w; k <= w; k++) v = Math.max(v, p[(m + off + k + N) % N]); return v - med; };
         const half = near(Math.round(N / 2)), qtr = Math.max(near(Math.round(N / 4)), near(Math.round(3 * N / 4)));
-        if (half > 0 && qtr < 0.3 * half) bph = 18000;
+        if (half > 0 && qtr < (slow === 18000 ? 0.3 : 0.2) * half) bph = slow;
       }
       bphAuto = bph;
     }
@@ -1113,27 +1114,151 @@ const TG = (() => {
     return i1 + (th - v1) / (v0 - v1 || 1);
   }
 
+  // Fine rate: time every single tick. The fold gives the beat period to a few tenths of a second a day; here each tick
+  // is matched against the averaged tick of its own side (tic or toc) and a robust line is drawn through all the times.
+  // Too faint to match one by one: g neighbouring ticks of the same side are averaged first (g = 1, 2, 4 ... 16).
+  function refineRate(y, sr, T0, P) {
+    const dec = Math.max(1, Math.round(sr / 12000)), fs = sr / dec, n = Math.floor(y.length / dec);
+    const e = new Float32Array(n);
+    for (let i = 0; i < n; i++) { let s = 0; for (let k = i * dec; k < i * dec + dec; k++) s += y[k] < 0 ? -y[k] : y[k]; e[i] = s / dec; }
+    const pre = Math.round(0.010 * fs), post = Math.round(0.006 * fs), W = pre + post;
+    const median = a => { const s = Float64Array.from(a).sort(); return s.length ? s[s.length >> 1] : NaN; };
+    // distance of every point from the median of its 8 neighbours on each side
+    const localDev = (pts, res) => pts.map((p, i) => { if (p.edge) return NaN; const v = []; for (let j = Math.max(0, i - 8); j <= Math.min(pts.length - 1, i + 8); j++) if (!pts[j].edge) v.push(res[j]); return res[i] - median(v); });
+    let out = null, bestSe = Infinity;
+    for (let g = 1; g <= 16; g *= 2) {
+      let Pg = P, ok = null;
+      for (let it = 0; it < 4; it++) {
+        const P2 = 2 * Pg, N = Math.round(P2 * fs), G = foldProfile(e, 0, n, fs, P2, N);
+        const dA = argmaxCirc(G, 0, N - 1), h = Math.round(N / 2), q = Math.round(N / 4), dB = argmaxCirc(G, dA + h - q, dA + h + q);
+        const M = Math.round((it ? 0.002 : 0.003) * fs), pts = [];
+        [dA, dB].forEach((d, odd) => {
+          const w = circWin(G, d, pre, post); let m = 0; for (const v of w) m += v; m /= W;
+          let en = 0; for (let j = 0; j < W; j++) { w[j] -= m; en += w[j] * w[j]; } en = Math.sqrt(en) || 1;
+          const t0 = d / N * P2, K = Math.floor((n / fs - t0) / P2) + 1, L = W + 2 * M, buf = new Float64Array(L);
+          for (let k = 0; k + g <= K; k += g) {
+            buf.fill(0); let c = 0, tm = 0;
+            for (let u = k; u < k + g; u++) {
+              const t = t0 + u * P2, i0 = Math.round(t * fs) - pre - M; if (i0 < 0 || i0 + L > n) continue;
+              let z = 0; for (let j = 0; j < L; j += 8) if (e[i0 + j] === 0) z++;
+              if (z > L / 32) continue;                       // silenced by despike
+              for (let j = 0; j < L; j++) buf[j] += e[i0 + j];
+              c++; tm += t; if (g === 1) tm += (i0 + pre + M) / fs - t;
+            }
+            if (c < g / 2 || !c) continue;
+            let best = -Infinity, bl = 0; const cs = new Float64Array(2 * M + 1);
+            for (let l = 0; l <= 2 * M; l++) { let s = 0; for (let j = 0; j < W; j++) s += w[j] * buf[j + l]; cs[l] = s; if (s > best) { best = s; bl = l; } }
+            if (bl === 0 || bl === 2 * M) { pts.push({ t: tm / c, lag: (bl - M) / fs, odd, c, edge: 1 }); continue; }
+            const den = cs[bl - 1] - 2 * best + cs[bl + 1], f = den < 0 ? 0.5 * (cs[bl - 1] - cs[bl + 1]) / den : 0;
+            // where the window really sat against the ideal beat position (rounding to a sample) goes back into the lag
+            pts.push({ t: tm / c, lag: (bl + f - M) / fs + (g === 1 ? tm - (t0 + k * P2) : 0), odd, c });
+          }
+        });
+        if (pts.length < 12) break;
+        pts.sort((p, q) => p.t - q.t);
+        // lag = a + m t + c odd, Tukey weights
+        let wt = pts.map(p => p.edge ? 0 : 1), a = 0, m = 0, c = 0, sc = 0;
+        const tc = pts.reduce((s, p) => s + p.t, 0) / pts.length;
+        { const ml = median(pts.map(p => p.lag)); sc = Math.max(3e-5, 1.4826 * median(pts.map(p => Math.abs(p.lag - ml)))); wt = pts.map((p, i) => wt[i] && Math.abs(p.lag - ml) < 6 * sc ? 1 : 0); }
+        for (let r = 0; r < 4; r++) {
+          let S = [0, 0, 0, 0, 0, 0], R = [0, 0, 0];
+          pts.forEach((p, i) => { const w = wt[i], x = p.t - tc; S[0] += w; S[1] += w * x; S[2] += w * p.odd; S[3] += w * x * x; S[4] += w * x * p.odd; S[5] += w * p.odd; R[0] += w * p.lag; R[1] += w * x * p.lag; R[2] += w * p.odd * p.lag; });
+          const A = [[S[0], S[1], S[2], R[0]], [S[1], S[3], S[4], R[1]], [S[2], S[4], S[5], R[2]]];
+          let bad = false; for (let i = 0; i < 3 && !bad; i++) { const v = A[i][i]; if (Math.abs(v) < 1e-9) { bad = true; break; } for (let k = 0; k < 3; k++) if (k !== i) { const f = A[k][i] / v; for (let j = i; j < 4; j++) A[k][j] -= f * A[i][j]; } }
+          if (bad) return out;
+          a = A[0][3] / A[0][0]; m = A[1][3] / A[1][1]; c = A[2][3] / A[2][2];
+          const res = pts.map(p => p.lag - a - m * (p.t - tc) - c * p.odd);
+          // a stray sound is a tick far from its neighbours, not far from the line: the watch's own slow wobble is kept
+          const dev = localDev(pts, res);
+          sc = Math.max(5e-6, 1.4826 * median(dev.filter(v => v === v).map(Math.abs)));
+          wt = dev.map(v => v === v && Math.abs(v) < 5 * sc ? 1 : 0);
+          pts.forEach((p, i) => { p.r = res[i]; });
+        }
+        Pg = Pg * (1 + m);
+        ok = { pts, wt, sc, tc, frac: wt.filter(v => v > 0).length / pts.length, m };
+        if (Math.abs(m) * 86400 < 0.003 && it) break;
+      }
+      if (!ok || ok.pts.length < 12) return out;
+      // tick scatter carried into the rate; larger groups are tried only while single ticks are too faint to match cleanly,
+      // and kept only when they really scatter less
+      const se = ok.sc / Math.sqrt(ok.wt.filter(v => v > 0).length) / (ok.frac * ok.frac);
+      if (ok.frac >= 0.75 && ok.sc < 0.0004 && se < 0.9 * bestSe) {
+        bestSe = se;
+        // standard error of the slope with neighbouring errors moving together (escape-wheel rhythm, slow wobble):
+        // Newey-West over 0.5 s bins, window a quarter of the recording
+        const { pts, wt, tc } = ok, bw = 0.5, bins = []; let sxx = 0;
+        pts.forEach((p, i) => { const x = p.t - tc, b = Math.floor(p.t / bw); sxx += wt[i] * x * x; bins[b] = (bins[b] || 0) + wt[i] * x * p.r; });
+        for (let i = 0; i < bins.length; i++) bins[i] = bins[i] || 0;
+        const H = Math.max(2, Math.round(bins.length / 4)); let v = 0;
+        for (let h = 0; h <= H; h++) { let s = 0; for (let i = h; i < bins.length; i++) s += bins[i] * bins[i - h]; v += (h ? 2 * (1 - h / (H + 1)) : 1) * s; }
+        let v0 = 0; for (const b of bins) v0 += b * b;
+        // slow wobble of the watch itself: how much the slopes of 12 s pieces (thirds of a short recording) disagree
+        // beyond their own tick scatter
+        const span = pts[pts.length - 1].t - pts[0].t, nb = Math.max(3, Math.floor(span / 12)), bl = span / nb, sl = [], sn = [];
+        for (let b = 0; b < nb; b++) {
+          let k = 0, X = 0, Y = 0, XX = 0, XY = 0; const from = pts[0].t + b * bl, to = from + bl;
+          pts.forEach((p, i) => { if (!wt[i] || p.t < from || p.t > to) return; k++; X += p.t; Y += p.r; XX += p.t * p.t; XY += p.t * p.r; });
+          const D2 = XX - X * X / k; if (k < 6 || !(D2 > 0)) continue;
+          sl.push((XY - X * Y / k) / D2); sn.push(ok.sc * ok.sc / D2);
+        }
+        let vw = 0; if (sl.length >= 3) { const q = sl.length, mm = sl.reduce((x, y) => x + y, 0) / q; vw = Math.max(0, sl.reduce((x, y) => x + (y - mm) ** 2, 0) / (q - 1) - sn.reduce((x, y) => x + y, 0) / q) / q * (q + 1) / (q - 1); }   // (q + 1) / (q - 1): few pieces, wider ±
+        out = { P: Pg, err: Math.sqrt(Math.max(Math.max(v, v0) / sxx / sxx, vw)) * 86400, g };
+        if (ok.sc < 0.00012 && ok.frac > 0.9) return out;
+      } else if (out) return out;
+    }
+    return out;
+  }
+
+  // Which sound of beat A goes with which sound of beat B? On some watches one side's impulse is as loud as its drop
+  // (2026-12-18 Stowa, dial up: tic impulse 100, drop 91), and timing one side by the impulse and the other by the drop
+  // reads as a 5 ms beat error. Slide the whole tick shapes over each other (square root, so the faint sounds count too),
+  // then take the sound that is loudest in BOTH shapes together as the reference of each beat.
+  function pairBeats(G, dA, dB, sr) {
+    const N = G.length, at = i => G[((i % N) + N) % N], srt = Float64Array.from(G).sort(), med = srt[N >> 1];
+    let mad = 0; { const d = srt.map(v => Math.abs(v - med)).sort(); mad = d[N >> 1] * 1.4826; }
+    const pre = Math.round(0.014 * sr), post = Math.round(0.006 * sr), S = Math.round(0.008 * sr), st = Math.max(1, Math.round(0.0001 * sr));
+    const shape = (d, ext) => {   // blurred over ~0.3 ms: tic and toc never match to the sample
+      const n = Math.floor((pre + post + 2 * ext) / st), v = new Float64Array(n), top = Math.max(1e-12, at(d) - med), o = new Float64Array(n);
+      for (let i = 0; i < n; i++) { let m = 0; for (let k = 0; k < st; k++) m = Math.max(m, at(d - pre - ext + i * st + k)); v[i] = Math.sqrt(Math.max(0, m - med - 4 * mad) / top); }
+      for (let i = 0; i < n; i++) o[i] = ((v[i - 1] || 0) + 2 * v[i] + (v[i + 1] || 0)) / 4;
+      return o;
+    };
+    // A's window may itself start on the wrong sound, so both windows are wide and the overlap is compared
+    const e = Math.floor(S / st), a = shape(dA, S), b = shape(dB, S), n = a.length;
+    let bo = 0, bs = -1, s0 = -1;
+    for (let o = -e; o <= e; o++) {
+      let ab = 0, aa = 0, bb = 0;
+      for (let i = 0; i < n; i++) { const j = i + o, u = a[i], w = j >= 0 && j < n ? b[j] : 0; ab += u * w; aa += u * u; bb += w * w; }
+      const s = ab / Math.sqrt(aa * bb || 1); if (o === 0) s0 = s; if (s > bs) { bs = s; bo = o; }
+    }
+    if (bs < s0 + 0.03) bo = 0;   // no clear gain: keep the two loudest sounds
+    if (Math.abs(bo) * st < 0.001 * sr) return { dA, dB };
+    let c = 0, cs = -1;
+    for (let i = Math.max(0, -bo); i < n && i + bo < n; i++) { const s = a[i] * a[i] + b[i + bo] * b[i + bo]; if (s > cs) { cs = s; c = i; } }
+    const near = d => { const w = Math.round(0.0006 * sr); let m = d; for (let i = d - w; i <= d + w; i++) if (at(i) > at(m)) m = i; return ((m % N) + N) % N; };
+    return { dA: near(dA - pre - S + c * st), dB: near(dB - pre - S + (c + bo) * st) };
+  }
+
   function analyzeTpl(x, sr, opts) {
     const la = opts.la || 52;
-    const base = analyzeFold(x, sr, opts);
-    const T0 = base.T, P = T0 / (1 + base.rate / 86400), P2 = 2 * P;
-    const y = highpass(highpass(x, sr, 2000), sr, 2000);
+    const y = highpass(highpass(x, sr, 2000), sr, 2000), base = analyzeFold(x, sr, opts, y), T0 = base.T;
+    const fine = base.snr < 6 ? null : refineRate(y, sr, T0, T0 / (1 + base.rate / 86400));   // under 6 the fold itself is unreliable and is reported so
+    if (fine) { base.rate = (T0 / fine.P - 1) * 86400; base.rateErr = base.snr < 15 ? Math.max(fine.err, base.rateErr) : fine.err; }
+    const P = T0 / (1 + base.rate / 86400), P2 = 2 * P;
     const N = Math.round(P2 * sr);
     const segN = Math.round(Math.max(2, Math.min(4, 24 * T0)) * sr);
     const nSeg = Math.max(1, Math.floor(y.length / segN));
     const G = smoothArr(foldFull(y, sr, 0, nSeg * segN, P2, N), Math.max(1, Math.round(0.00015 * sr)));
 
     // the two beats: loudest sound, and the loudest one half a period away
-    const dA = argmaxCirc(G, 0, N - 1);
+    let dA = argmaxCirc(G, 0, N - 1);
     const half = Math.round(N / 2), q = Math.round(N / 4);
     let dB = argmaxCirc(G, dA + half - q, dA + half + q);
     // 18,000 bph and slower: a low amplitude puts the unlock ~17 ms before the drop, inside the 4 ms baseline at the
     // start of a 20 ms window, so look 26 ms back there (faster beats keep the 20 ms window)
     const pre = Math.round(Math.min(T0 >= 0.199 ? 0.026 : 0.020, 0.45 * T0) * sr), post = Math.round(Math.min(0.012, 0.25 * T0) * sr);
-    // The other beat's loudest point can be its impulse rather than its drop (a 20 s piece of a 2026-12-02 Khaki
-    // recording: beat error 7.55 ms). Match the whole tick shape (unlock, impulse, drop) of beat A within ±8 ms of
-    // the argmax; when the shape match lands more than 1 ms away, it wins.
-    {
+    if (la > 40) { const pr = pairBeats(G, dA, dB, sr); dA = pr.dA; dB = pr.dB; }
+    else {
       const wA0 = circWin(G, dA, pre, post), Lm = Math.min(q, Math.round(0.008 * sr));
       let bo = 0, bs = -Infinity;
       for (let o = -Lm; o <= Lm; o++) {
@@ -1223,8 +1348,8 @@ const TG = (() => {
         if (x.start >= 0 && y.start >= 0 && Math.abs((x.drop - x.start) - (y.drop - y.start)) <= 0.2 * ((x.drop - x.start) + (y.drop - y.start)) / 2 && q2.sA.amp && q2.sB.amp) { ({ sA, sB } = q2); cA = eA; cB = eB; }
       }
     }
+    const quietOf = q => { const h = q.shape, n = Math.round(0.004 * sr); let v = 0; for (let j = 0; j < n; j++) v += (h.sm[j] - h.base) ** 2; return Math.sqrt(v / n) / (h.sm[h.drop] - h.base); };
     const okA = sA.shape.start >= 0, okB = sB.shape.start >= 0;
-    if (!okA && !okB) return base;
 
     // beat error: time from beat A's unlock to beat B's unlock, against one beat period
     // Measured on the leading edge (25 % height) of the loud drop sound: it is the clearest event of every tick, so
@@ -1237,9 +1362,13 @@ const TG = (() => {
     const c = sep - P;                       // signed: + = toc late
     const beatErr = Math.abs(c) * 1000;
     const amps = [sA.amp, sB.amp].filter(a => a);
-    const amp = amps.length ? amps.reduce((s, a) => s + a, 0) / amps.length : null;
+    let amp = amps.length ? amps.reduce((s, a) => s + a, 0) / amps.length : null;
     const lifts = [sA.liftMs, sB.liftMs].filter(a => a);
-    const liftMs = lifts.length ? lifts.reduce((s, a) => s + a, 0) / lifts.length : null;
+    let liftMs = lifts.length ? lifts.reduce((s, a) => s + a, 0) / lifts.length : null;
+    // Noise hides the faint unlock first; the impulse is then taken for it and the amplitude comes out 90-100° too high
+    // (noise mixed into real recordings: 260° → 363°, 258° → 352°, 263° → 368°). A very high amplitude therefore needs
+    // a quiet background (noise under 0.4 % of the drop); otherwise it stays blank.
+    if (amp > 335 && Math.max(...[sA, sB].map(quietOf)) > 0.004) { amp = null; liftMs = null; }
 
     // trace: per segment, where each beat lands against the overall template
     const maxLag = Math.round(0.003 * sr);
