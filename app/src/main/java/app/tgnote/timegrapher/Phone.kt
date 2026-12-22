@@ -22,10 +22,12 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.view.WindowManager
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -64,12 +66,15 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
         m.play(shop())
     }
     fun detach(a: MainActivity) { if (act === a) act = null }
-    fun resumed() { billing?.refresh() }
+    fun resumed() { opened = 0; billing?.refresh() }
 
     override val version: String get() = try { app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: "" } catch (e: Exception) { "" }
     override fun text(asset: String): String = app.assets.open(asset).use { it.readBytes().decodeToString() }
     private fun has(p: String) = app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
-    private fun show(i: Intent): Boolean = try { act?.startActivity(i); act != null } catch (e: Exception) { false }
+    private var opened = 0L
+    /** the second of two quick taps, which would open the same window once more */
+    private fun twice(): Boolean { val t = System.nanoTime(); return (t - opened < 1_000_000_000L).also { if (!it) opened = t } }
+    private fun show(i: Intent): Boolean { val a = act ?: return false; if (twice()) return true; return try { a.startActivity(i); true } catch (e: Exception) { opened = 0; false } }
     override fun open(url: String) { show(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
     override fun openSettings(notifications: Boolean) {
         if (notifications && Build.VERSION.SDK_INT >= 26 && show(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName))) return
@@ -78,7 +83,7 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
 
     // ---- permissions ----
     private var answer: ((Boolean) -> Unit)? = null
-    private fun ask(p: String, done: (Boolean) -> Unit) { if (has(p)) done(true) else act?.let { answer = done; it.permission.launch(p) } }
+    private fun ask(p: String, done: (Boolean) -> Unit) { if (has(p)) done(true) else act?.let { if (!twice()) { answer = done; it.permission.launch(p) } } }
     fun answered(ok: Boolean) { val f = answer; answer = null; f?.invoke(ok) }
 
     // ---- microphone ----
@@ -97,13 +102,8 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
 
     // ---- choosing and saving files ----
     private var came: ((Uri) -> Unit)? = null
-    private var gone: () -> Unit = {}
-    /** [then] gets what was chosen; a cancelled choice only calls [no] */
-    private fun choose(i: Intent, no: () -> Unit = {}, then: (Uri) -> Unit): Boolean {
-        val a = act ?: return false; came = then; gone = no
-        return try { a.chosen.launch(i); true } catch (e: Exception) { came = null; false }
-    }
-    fun chosen(ok: Boolean, uri: Uri?) { val f = came; came = null; if (f != null) { if (ok && uri != null) f(uri) else gone() } }
+    private fun choose(i: Intent, then: (Uri) -> Unit) { val a = act ?: return; if (twice()) return; came = then; try { a.chosen.launch(i) } catch (e: Exception) { came = null } }
+    fun chosen(ok: Boolean, uri: Uri?) { val f = came; came = null; if (ok && uri != null) f?.invoke(uri) }
     private fun files(mime: String) = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime)
     private fun <T> work(run: () -> T?, done: (T?) -> Unit) { scope.launch { done(withContext(Dispatchers.IO) { try { run() } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null } }) } }
 
@@ -115,7 +115,7 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
 
     private var write: ((OutputStream) -> Unit)? = null; private var written: (Boolean) -> Unit = {}
     override fun save(name: String, mime: String, write: (OutputStream) -> Unit, done: (Boolean) -> Unit) {
-        val a = act ?: return; this.write = write; written = done
+        val a = act ?: return; if (twice()) return; this.write = write; written = done
         try { a.document.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name)) } catch (e: Exception) { this.write = null; done(false) }
     }
     fun placed(uri: Uri?) {
@@ -136,7 +136,7 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
     }
 
     // ---- photos ----
-    override fun pickPhoto(camera: Boolean, done: (ImageBitmap?) -> Unit) { if (!camera || !shoot(done)) gallery(done) }
+    override fun pickPhoto(camera: Boolean, done: (ImageBitmap?) -> Unit) { if (!twice() && (!camera || !shoot(done))) gallery(done) }
     private var photo: ((ImageBitmap?) -> Unit)? = null
     private fun gallery(done: (ImageBitmap?) -> Unit) { val a = act ?: return; photo = done; try { a.pickPhoto() } catch (e: Exception) { photo = null; done(null) } }
     fun photo(uri: Uri?) { val f = photo; photo = null; if (f != null && uri != null) work({ picture(uri) }, f) }
@@ -172,7 +172,7 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
     override fun encode(img: ImageBitmap, png: Boolean): ByteArray = ByteArrayOutputStream().also { img.asAndroidBitmap().compress(if (png) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 86, it) }.toByteArray()
 
     // ---- subscription ----
-    override fun buy(plan: String) { val a = act ?: return; billing?.buyPlan(a, plan) }
+    override fun buy(plan: String) { val a = act ?: return; if (!twice()) billing?.buyPlan(a, plan) }
     override fun manage() = open("https://play.google.com/store/account/subscriptions?sku=${Billing.PRODUCT_ID}&package=${app.packageName}")
     private fun shop(): Shop {
         val b = billing ?: return Shop(); val o = try { JSONObject(b.prices()) } catch (e: Exception) { JSONObject() }
@@ -190,11 +190,15 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
         try {
             web = WebView(app).apply {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                webViewClient = object : WebViewClient() { override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = WebResourceResponse("text/html", "utf-8", OLD_READER.byteInputStream()) }
+                webViewClient = object : WebViewClient() {
+                    override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = WebResourceResponse("text/html", "utf-8", OLD_READER.byteInputStream())
+                    @RequiresApi(26) override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { end(null); return true }   // the phone ran short of memory; unanswered, it would take the app down too
+                }
                 addJavascriptInterface(object { @JavascriptInterface fun put(s: String) { val o = try { JSONObject(s) } catch (e: Exception) { null }; main.post { end(o) } } }, "OLD")
                 loadUrl("https://appassets.androidplatform.net/index.html")
             }
-            main.postDelayed({ end(null) }, 12_000)
+            fun count(sec: Int) { if (sec == 0) end(null) else if (!over) main.postDelayed({ count(sec - 1) }, 1000) }
+            count(12)   // second by second: while a slow phone is still busy starting the browser component, none of them passes
         } catch (e: Exception) { end(null) }   // no usable browser component just now (it may be updating)
     }
 
