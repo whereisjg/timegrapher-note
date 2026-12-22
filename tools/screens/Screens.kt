@@ -6,7 +6,11 @@ import app.tgnote.timegrapher.ui.Page
 import app.tgnote.timegrapher.ui.Session
 import app.tgnote.timegrapher.ui.Tab
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -30,6 +34,12 @@ class Screens : OnPhone() {
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w872dp-h658dp-land-xhdpi") fun result() = open { _, m ->
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO); hear(watch(64)); nap = 10; ui { m.measure() }; until("a result") { m.session!!.phase == Session.Phase.DONE }; shot("result_1")
         rule.onNodeWithText("결과 이미지").performClick(); settle(); shot("result_2_picture")
+    }
+    /** choosing the model and the movement of a new watch */
+    @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun lists() = open { _, m ->
+        fun type(s: String) { rule.onAllNodes(hasSetTextAction()).onLast().performTextInput(s); settle() }
+        show(m, Page.Form(null)); rule.onNodeWithText("모름").performScrollTo().performClick(); settle(); shot("lists_1_movements"); type("파텍"); shot("lists_2_found"); rule.onNodeWithText("파텍 필립 240").performClick(); settle(); shot("lists_3_form")
+        rule.onNodeWithText("브랜드나 모델로 찾기").performScrollTo().performClick(); settle(); shot("lists_4_models"); type("로얄오크"); shot("lists_5_found"); rule.onNodeWithText("Royal Oak Jumbo (16202)").performClick(); settle(); shot("lists_6_form")
     }
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w800dp-h360dp-land-xhdpi") fun side() = all("side_en")
     @Test @Config(sdk = [35], qualifiers = "de-rDE-w360dp-h740dp-night-xhdpi") fun dark() = all("dark_de")

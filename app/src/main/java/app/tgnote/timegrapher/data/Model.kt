@@ -67,11 +67,13 @@ data class Watch(
 
         // Movements stored by earlier versions: "bph|lift angle" only, the 3861 with 38° or none (watchmakers and Witschi
         // users set 36°), and the Daytona filed under the 3235.
-        private val OLD = mapOf("28800|50" to "eta2824|28800|50", "21600|53" to "seiko4r|21600|53", "21600|52" to "miyota8|21600|52", "28800|52" to "miyota9|28800|52", "21600|50" to "eta2801|21600|50")
+        private val OLD = mapOf("28800|50" to "eta2824|28800|50", "21600|53" to "seiko4r|21600|53", "21600|52" to "miyota8|21600|52", "28800|52" to "miyota9|28800|52", "21600|50" to "h50|21600|")
         fun fixMovement(w: Watch): Watch = when {
             w.mov in OLD -> w.copy(mov = OLD.getValue(w.mov))
             w.mov == "om3861|21600|" -> w.copy(mov = "om3861|21600|36", la = if (w.la == 52.0) 36.0 else w.la)
             w.mov == "om3861|21600|38" -> w.copy(mov = "om3861|21600|36", la = if (w.la == 38.0) 36.0 else w.la)
+            // listed with 21,600 up to version 13: only the H-50, built on it, beats that slowly
+            w.mov == "eta2801|21600|50" -> if ("hamilton" in (w.brand + w.modelText + w.name).lowercase() || "해밀턴" in w.name) w.copy(mov = "h50|21600|") else w.copy(mov = "eta2801|28800|50", bph = if (w.bph == 21600) null else w.bph)
             w.model == "rolex-daytona-4130" && w.mov == "r3235|28800|" -> w.copy(mov = "r4130|28800|")
             else -> w
         }

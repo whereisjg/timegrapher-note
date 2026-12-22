@@ -72,7 +72,7 @@ fun seed(dir: File, ko: Boolean) {
     val now = System.currentTimeMillis(); val today = Day.of(now); val r = Random(7); val day = 86_400_000L; fun two(v: Double, d: Int) = "%.${d}f".format(java.util.Locale.US, v).toDouble()
     class W(val id: String, val ko: String, val en: String, val dial: String, val bph: Int, val la: Int, val mov: String, val brand: String, val model: String, val rate: Double, val amp: Double, val be: Double, val bought: Int)
     val ws = listOf(W("t", "튜더 블랙베이 58", "Tudor Black Bay 58", "black", 28800, 52, "mt54|28800|", "Tudor", "tudor-black-bay-58", 2.4, 316.0, 0.19, 660), W("o", "오메가 씨마스터 300M", "Omega Seamaster 300M", "blue", 25200, 38, "coax|25200|38", "Omega", "omega-seamaster-300m", 1.6, 298.0, 0.06, 925),
-        W("h", "해밀턴 카키필드 36mm", "Hamilton Khaki Field 36 mm", "ivory", 21600, 50, "eta2801|21600|50", "Hamilton", "", 5.1, 284.0, 0.3, 764), W("g", "시티즌 프로마스터", "Citizen Promaster", "green", 21600, 52, "miyota8|21600|", "Citizen", "", 14.8, 254.0, 0.22, 1900))
+        W("h", "해밀턴 카키필드 36mm", "Hamilton Khaki Field 36 mm", "ivory", 21600, 50, "h50|21600|", "Hamilton", "", 5.1, 284.0, 0.3, 764), W("g", "시티즌 프로마스터", "Citizen Promaster", "green", 21600, 52, "miyota8|21600|", "Citizen", "", 14.8, 254.0, 0.22, 1900))
     fun name(w: W) = if (ko) w.ko else w.en
     val watches = JSONArray(ws.map { w -> val d = today.plus(-w.bought).iso; JSONObject().put("id", w.id).put("name", name(w)).put("dial", w.dial).put("bph", "${w.bph}").put("la", w.la).put("mov", w.mov).put("brand", w.brand).put("model", w.model).put("bought", d).put("stamp", d).put("svcYears", 5) })
     val log = ws.flatMap { w -> (1..14).map { i -> val p = Pos.entries[if (i % 3 != 0) 0 else r.nextInt(Pos.entries.size)]; val up = p.ordinal < 2

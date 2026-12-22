@@ -9,8 +9,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent / 'app/src/main'
 HAN = re.compile('[가-힣]')
-# stored values of the first version (Model.kt), the language's own name (Lang.kt)
-DATA = {'미지정', '다이얼 위', '다이얼 아래', '9시 아래 (용두 위)', '3시 아래 (용두 아래)', '6시 아래', '12시 아래', '한국어'}
+# stored values of the first version (Model.kt), the language's own name (Lang.kt), a brand in the user's own watch name (Model.kt)
+DATA = {'미지정', '다이얼 위', '다이얼 아래', '9시 아래 (용두 위)', '3시 아래 (용두 아래)', '6시 아래', '12시 아래', '한국어', '해밀턴'}
 SKIP = re.compile(r'Regex\(|\bpick\(|when \(Lang\.code\)')     # letter ranges, date patterns that are already chosen by language
 
 

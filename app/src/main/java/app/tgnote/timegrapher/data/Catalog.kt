@@ -13,6 +13,8 @@ class Movement(val value: String, private val label: String) {
     val bph: Int get() = p[1].toInt()
     val la: Double? get() = p[2].toDoubleOrNull()
     val name: String get() = tx(label)
+    /** every word typed is in the shown name or in the Korean one */
+    fun fits(text: String): Boolean { val t = searchable("$name $label"); return searchable(text).split(' ').all { it in t } }
 }
 
 class CatModel(val brand: String, val id: String, val name: String, val movs: List<Movement>) {

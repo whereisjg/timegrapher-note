@@ -112,8 +112,15 @@ class DataTest {
     @Test fun catalogue() {
         assertTrue(Catalog.models.size > 100); assertTrue(Catalog.models.all { it.movs.isNotEmpty() }); assertEquals(Catalog.models.size, Catalog.models.map { it.id }.distinct().size)
         assertEquals("u-hamiltonkhakipioneer", Catalog.customKey("Hamilton Khaki Pioneer")); assertEquals("u-k" + customHash("세이코알피니스트"), Catalog.customKey("세이코 알피니스트"))
-        for (q in listOf("튜더 블랙베이", "튜더블랙베이", "チューダー ブラックベイ", "帝舵碧湾", "tudor black-bay", "블랙 베이")) assertTrue(q, Catalog.find(q).let { l -> l.size == 4 && l.all { "Black Bay" in it.full } })
-        assertEquals(listOf("Omega Speedmaster Professional"), Catalog.find("오메가 스피드마스터").map { it.full }); assertTrue(Catalog.find("없는시계").isEmpty()); assertEquals(Catalog.models.size, Catalog.find("  ").size)
+        for (q in listOf("튜더 블랙베이", "튜더블랙베이", "チューダー ブラックベイ", "帝舵碧湾", "tudor black-bay", "블랙 베이")) assertTrue(q, Catalog.find(q).let { l -> l.size >= 4 && l.all { "Black Bay" in it.full } })
+        assertTrue(Catalog.find("오메가 스피드마스터").let { l -> l.any { it.name == "Speedmaster Professional" } && l.all { "Omega Speedmaster" in it.full } }); assertTrue(Catalog.find("없는시계").isEmpty()); assertEquals(Catalog.models.size, Catalog.find("  ").size)
+        assertEquals(Catalog.brands.toSet(), BRANDS.keys); for (k in SERIES.keys) assertTrue(k, Catalog.models.any { k in it.name })
+        for (x in Catalog.models) { assertTrue(x.id, Regex("[a-z0-9][a-z0-9-]{1,39}").matches(x.id)); assertTrue(x.full, x in Catalog.find(x.full)) }
+        for ((q, n) in listOf("로얄오크 점보" to "Royal Oak Jumbo", "파텍 노틸러스" to "Nautilus", "hermes" to "Hermès", "glashutte seaq" to "SeaQ", "レベルソ" to "Reverso", "百达翡丽" to "Calatrava", "롤렉스 데이데이트" to "Day-Date")) assertTrue(q, Catalog.find(q).any { n in it.full })
+        assertTrue(Catalog.movements.filter { it.fits("미요타") }.size == 2); assertTrue(Catalog.movements.single { it.fits("2824") }.bph == 28800)
+        // the ETA 2801 was listed with the wrong beat rate; the Hamilton H-50 filed under it really beats 21,600
+        fun fixed(name: String, brand: String) = Watch.fixMovement(Watch(id = "a", name = name, brand = brand, mov = "eta2801|21600|50", bph = 21600))
+        assertEquals("eta2801|28800|50", fixed("막스빌", "Junghans").mov); assertNull(fixed("막스빌", "Junghans").bph); assertEquals("h50|21600|", fixed("카키", "Hamilton").mov); assertEquals(21600, fixed("카키", "Hamilton").bph)
         assertFalse(Catalog.labelOk("me@home")); assertFalse(Catalog.labelOk("전화 01012345678")); assertTrue(Catalog.labelOk("Seiko 5 (SNK809)"))
     }
     private fun customHash(t: String): String { var h = 2166136261L; for (c in t) h = ((h xor c.code.toLong()) * 16777619L) and 0xffffffffL; return h.toString(36) }

@@ -185,7 +185,7 @@ fun FormPage(id: String?) {
             if (w.photo.isNotEmpty()) ListRow(tx("사진 지우기"), icon = Icon.Trash, color = Ui.c.bad, onClick = { shut(); d.w = w.copy(photo = "") }, end = {})
         }
         "model" -> ModelSheet(w, shut, { d.pick(it); shut() }) { d.type(it); shut() }
-        "mov" -> Sheet(tx("무브먼트"), shut, scroll = false) { val l = cat(w) ?: Catalog.movements; LazyColumn { item { Choice(tx("모름"), w.mov.isEmpty()) { d.pick(null as Movement?); shut() } }; items(l) { v -> Choice(v.name, v.value == w.mov, bphText(v.bph) + (v.la?.let { " · " + degText(it) } ?: "")) { d.pick(v); shut() } } } }
+        "mov" -> MovementSheet(w, shut) { d.pick(it); shut() }
         "bph" -> Sheet(tx("진동수 (bph)"), shut) { Choice(tx("자동"), w.bph == null, tx("소리로 찾습니다")) { d.w = w.copy(bph = null); shut() }; for (b in RATES) Choice(intText(b), w.bph == b, tx("1초에 {0}번", laText(b / 3600.0))) { d.w = w.copy(bph = b); shut() } }
         "bought" -> DateSheet(tx("구매일 (내가 산 날)"), w.bought, m.today, shut) { d.w = w.copy(bought = it); shut() }
         "stamp" -> DateSheet(tx("스탬핑 날짜 (보증서에 찍힌 날)"), w.stamp ?: w.bought, m.today, shut, w.stamp != null) { d.w = w.copy(stamp = it); shut() }
@@ -221,6 +221,16 @@ private fun ModelSheet(w: Watch, onClose: () -> Unit, onPick: (CatModel?) -> Uni
             if (l.isEmpty() && t.length < 2) item { T(tx("찾는 모델이 없습니다."), Ui.t.small, Ui.c.muted, Modifier.padding(22.dp)) }
             item { Gap(20.dp) }
         }
+    }
+}
+
+@Composable
+private fun MovementSheet(w: Watch, onClose: () -> Unit, onPick: (Movement?) -> Unit) = Sheet(tx("무브먼트"), onClose, scroll = false) {
+    var q by remember { mutableStateOf("") }; val own = cat(w); val all = own ?: remember { Catalog.movements.sortedBy { it.name.lowercase() } }; val l = all.filter { it.fits(q) }
+    if (own == null) { Field(q, "", Modifier.padding(horizontal = 18.dp), hint = tx("예: 2824, 미요타"), keys = KeyboardOptions(imeAction = ImeAction.Search), lead = Icon.Search) { q = it.take(40) }; Gap(8.dp) }
+    LazyColumn(Modifier.weight(1f, false).fillMaxWidth()) {
+        if (q.isBlank() || l.isEmpty()) item { Choice(tx("모름"), w.mov.isEmpty(), if (l.isEmpty()) tx("목록에 없으면 '모름'으로 두고 진동수만 넣어도 됩니다.") else null) { onPick(null) } }
+        items(l, key = { it.value }) { v -> Choice(v.name, v.value == w.mov, bphText(v.bph) + (v.la?.let { " · " + degText(it) } ?: "")) { onPick(v) } }
     }
 }
 
