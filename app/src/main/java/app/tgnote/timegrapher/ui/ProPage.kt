@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,12 +39,13 @@ import app.tgnote.timegrapher.core.tx
 @Composable
 fun ProPage() {
     val m = LocalApp.current; val s = m.shop; var year by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+    BoxWithConstraints { val low = maxHeight < 800.dp; Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
         TopBar("", { m.back() }, close = true)
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 520.dp).padding(horizontal = SIDE).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(horizontalArrangement = Arrangement.spacedBy((-22).dp), verticalAlignment = Alignment.CenterVertically) { Dial("blue", 66.dp); Dial("black", 90.dp); Dial("green", 66.dp) }
-                Gap(12.dp); T(tx("워치노트 프로"), Ui.t.screen, align = TextAlign.Center); Gap(4.dp)
+                // on a low screen the prices matter more than the picture
+                if (!low) { Row(horizontalArrangement = Arrangement.spacedBy((-22).dp), verticalAlignment = Alignment.CenterVertically) { Dial("blue", 66.dp); Dial("black", 90.dp); Dial("green", 66.dp) }; Gap(12.dp) }
+               ; T(tx("워치노트 프로"), Ui.t.screen, align = TextAlign.Center); Gap(4.dp)
                 T(if (s.pro) tx("모든 기능을 쓰고 있습니다.") else tx("가진 시계를 모두, 오래 지켜보세요."), Ui.t.body, Ui.c.muted, align = TextAlign.Center); Gap(14.dp)
                 Compare()
                 if (!s.pro) {
@@ -65,7 +67,7 @@ fun ProPage() {
                 else tx(if (year) "1년마다 {0}씩 자동으로 결제됩니다." else "매달 {0}씩 자동으로 결제됩니다.", price),
                 tx("구글 플레이에서 언제든 해지할 수 있고, 해지해도 기록은 지워지지 않습니다.")).joinToString(" "), Ui.t.small, Ui.c.muted, align = TextAlign.Center)
         }
-    }
+    } }
 }
 
 @Composable
@@ -80,7 +82,7 @@ private fun Compare() = Card(pad = PaddingValues(vertical = 6.dp)) {
     Row3(tx("자세별 비교"), { No() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("착용 통계"), { W(tx("순위만")) }, { W(tx("전체"), true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("약한 소리 측정"), { No() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
-    Row3(tx("평소와 달라지면 알림"), { Yes() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
+    Row3(tx("평소와 달라지면 안내"), { Yes() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("측정, 결과 이미지, 백업, 착용 달력"), { Yes() }, { Yes(true) })
 }
 

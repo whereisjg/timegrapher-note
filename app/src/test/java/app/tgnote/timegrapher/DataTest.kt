@@ -4,6 +4,7 @@ import app.tgnote.timegrapher.core.*
 import app.tgnote.timegrapher.data.*
 import java.io.File
 import java.time.LocalDate
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -44,22 +45,43 @@ class DataTest {
         val (k, m) = b.watches
         assertEquals("miyota8|21600|52", k.mov); assertEquals(21600, k.bph); assertEquals(Day.of(2024, 3, 2), k.bought); assertNull(k.service); assertEquals(890000L, k.price)
         assertEquals("om3861|21600|36", m.mov); assertEquals(36.0, m.la, 0.0); assertNull(m.bph); assertEquals("", m.photo); assertEquals("ivory", m.dial)
-        val s = Store(dir); assertFalse(s.exists); s.replace(b)
+        val s = Store(dir); s.replace(b)
         assertEquals(listOf(1734000000000, 1734800000000), s.log.map { it.ts })
         assertEquals("w1732000000000", s.log[0].wid); assertTrue(s.log[0].moved); assertNull(s.log[1].be)   // the name found its watch
         assertEquals(listOf("2026-11-30", "2026-12-01"), s.wear.map { it.day.iso }); assertEquals(1.5, s.settings.cal, 0.0)
         s.flush(); val r = Store(dir)
-        assertTrue(r.exists); assertEquals(s.watches, r.watches); assertEquals(s.log, r.log); assertEquals(s.wear, r.wear); assertEquals(s.settings, r.settings)
+        assertEquals(s.watches, r.watches); assertEquals(s.log, r.log); assertEquals(s.wear, r.wear); assertEquals(s.settings, r.settings)
         val again = Backup.read(Backup.write(r, 1797906000000L))!!
         assertEquals(r.watches, again.watches); assertEquals(r.log, again.log); assertEquals(r.wear, again.wear); assertEquals(1797906000000L, again.at)
         assertNull(Backup.read("{}")); assertNull(Backup.read("사진")); assertNull(Backup.read("""{"app":"watchnote","watches":{}}"""))
     }
 
-    @Test fun merging() {
-        val s = Store(dir); val b = Backup.read(old)!!
-        s.put(Watch("w9", "새 시계")); s.add(Rec(1797000000000, "w9", "새 시계", Pos.UP.key, 3.0)); s.toggleWear(Day.of(2026, 12, 1), "w9")
-        s.merge(b); s.merge(b)   // a second try changes nothing
-        assertEquals(listOf("새 시계", "카키", "문워치"), s.watches.map { it.name }); assertEquals(3, s.log.size); assertEquals(3, s.wear.size); assertTrue(s.log.zipWithNext().all { (a, c) -> a.ts < c.ts })
+    /** the browser storage of the first version */
+    private fun page(vararg more: Pair<String, String>) = JSONObject().apply {
+        val o = JSONObject(old); put("tg-watches-v1", o.getJSONArray("watches").toString()); put("tg-log-v1", o.getJSONArray("log").toString()); put("tg-wear-v1", o.getJSONArray("wear").toString())
+        for ((k, v) in more) put(k, v)
+    }
+
+    @Test fun firstVersion() {
+        val keys = page("tg-lang" to "de", "tg-dur" to "120", "tg-cal" to "-1.5", "tg-cur-watch" to "w2", "tg-remind" to "1", "tg-wearnote" to "0", "tg-wsper" to "365", "tg-share" to "1", "tg-device" to "d-1", "tg-tab" to "lib", "tg-share-q" to "[{}]")
+        val s = Store(dir); assertTrue(s.takeOld(keys))
+        assertEquals(listOf("카키", "문워치"), s.watches.map { it.name }); assertEquals(2, s.log.size); assertEquals("w1732000000000", s.log[0].wid); assertEquals(2, s.wear.size)
+        assertEquals(Settings(lang = "de", seconds = 120, cal = -1.5, watch = "w2", remind = true, wearDays = 365, share = true, device = "d-1", moved = true), s.settings)
+        s.flush(); assertEquals(s.settings, Store(dir).settings)
+        // installed but never used, or values nobody can read
+        val e = Store(File(dir, "e")); assertTrue(e.takeOld(JSONObject().put("tg-watches-v1", "[").put("tg-cal", "").put("tg-dur", "7"))); assertEquals(Settings(moved = true), e.settings)
+        // taken over later, after some use of the new version: what is there stays
+        val n = Store(File(dir, "n")); n.put(Watch("w9", "새 시계")); n.add(Rec(1797000000000, "w9", "새 시계", Pos.UP.key, 3.0)); n.toggleWear(Day.of(2026, 12, 1), "w9"); n.set { it.copy(cal = 0.7) }
+        assertTrue(n.takeOld(keys)); assertTrue(n.takeOld(keys))   // a second time changes nothing
+        assertEquals(listOf("새 시계", "카키", "문워치"), n.watches.map { it.name }); assertEquals(3, n.log.size); assertEquals(3, n.wear.size); assertTrue(n.log.zipWithNext().all { (a, c) -> a.ts < c.ts })
+        assertEquals(0.7, n.settings.cal, 0.0); assertFalse(n.settings.share); assertEquals("d-1", n.settings.device)
+    }
+
+    @Test fun fullStorage() {
+        val s = Store(dir); val block = File(dir, "watches.json.tmp"); block.mkdirs()   // nothing can be written there
+        s.put(Watch("a", "하나")); assertFalse(s.flush()); assertTrue(s.failed); assertFalse(s.takeOld(page())); assertFalse(s.settings.moved)
+        block.delete(); s.set { it.copy(cal = 2.0) }                                    // the next change takes the lost one along
+        assertTrue(s.flush()); assertFalse(s.failed); assertEquals(3, Store(dir).watches.size)
     }
 
     @Test fun editing() {
@@ -67,8 +89,7 @@ class DataTest {
         s.put(s.watch("a")!!.copy(name = "하나 새 이름")); assertEquals(listOf("하나 새 이름", "둘"), s.log.map { it.watch })
         val a = s.watch("a")!!; s.remove("a"); assertEquals(2, s.log.size); s.restore(a, 0); assertEquals(listOf("a", "b"), s.watches.map { it.id })
         s.set { it.copy(queue = listOf(Queued(10, "{}"), Queued(20, "{}"))) }; s.delete(setOf(10L)); assertEquals(listOf(20L), s.log.map { it.ts }); assertEquals(listOf(20L), s.settings.queue.map { it.ts })
-        s.move("b", 0); assertEquals(listOf("b", "a"), s.watches.map { it.id }); assertFalse(s.failed)
-        s.flush(); assertEquals(s.settings, Store(dir).settings)
+        assertTrue(s.flush()); assertFalse(s.failed); assertEquals(s.settings, Store(dir).settings)
     }
 
     @Test fun unreadableFileIsKept() {
@@ -79,6 +100,8 @@ class DataTest {
     @Test fun catalogue() {
         assertTrue(Catalog.models.size > 100); assertTrue(Catalog.models.all { it.movs.isNotEmpty() }); assertEquals(Catalog.models.size, Catalog.models.map { it.id }.distinct().size)
         assertEquals("u-hamiltonkhakipioneer", Catalog.customKey("Hamilton Khaki Pioneer")); assertEquals("u-k" + customHash("세이코알피니스트"), Catalog.customKey("세이코 알피니스트"))
+        for (q in listOf("튜더 블랙베이", "튜더블랙베이", "チューダー ブラックベイ", "帝舵碧湾", "tudor black-bay", "블랙 베이")) assertTrue(q, Catalog.find(q).let { l -> l.size == 4 && l.all { "Black Bay" in it.full } })
+        assertEquals(listOf("Omega Speedmaster Professional"), Catalog.find("오메가 스피드마스터").map { it.full }); assertTrue(Catalog.find("없는시계").isEmpty()); assertEquals(Catalog.models.size, Catalog.find("  ").size)
         assertFalse(Catalog.labelOk("me@home")); assertFalse(Catalog.labelOk("전화 01012345678")); assertTrue(Catalog.labelOk("Seiko 5 (SNK809)"))
     }
     private fun customHash(t: String): String { var h = 2166136261L; for (c in t) h = ((h xor c.code.toLong()) * 16777619L) and 0xffffffffL; return h.toString(36) }

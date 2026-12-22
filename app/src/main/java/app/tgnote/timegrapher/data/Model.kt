@@ -43,7 +43,8 @@ data class Watch(
         .put("price", price).put("service", service?.iso ?: "").put("svcYears", svcYears).put("photo", photo).put("dial", dial).put("memo", memo)
 
     companion object {
-        private val PHOTO = Regex("data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+")
+        private val PHOTO = listOf("data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,")
+        private fun isPhoto(s: String): Boolean { val p = PHOTO.find(s::startsWith) ?: return false; for (i in p.length until s.length) { val c = s[i]; if (c !in 'A'..'Z' && c !in 'a'..'z' && c !in '0'..'9' && c != '+' && c != '/' && c != '=') return false }; return s.length > p.length }
 
         fun of(o: JSONObject): Watch? {
             val id = o.str("id"); val name = o.str("name").trim()
@@ -55,7 +56,7 @@ data class Watch(
                 Day.parse(o.str("stamp")), Day.parse(o.str("bought")), Day.parse(o.str("service")),
                 (o.num("svcYears") ?: 5.0).roundToInt().takeIf { it in 1..20 } ?: 5,
                 (o.num("price") ?: o.str("price").toDoubleOrNull() ?: 0.0).coerceIn(0.0, 1e13).roundToLong(),
-                o.str("photo").takeIf { PHOTO.matches(it) } ?: "", o.str("dial").ifEmpty { "ivory" }, o.str("memo").take(1000),
+                o.str("photo").takeIf(::isPhoto) ?: "", o.str("dial").ifEmpty { "ivory" }, o.str("memo").take(1000),
             ))
         }
 
@@ -141,17 +142,20 @@ data class Settings(
     val share: Boolean = false,
     val device: String = "",         // random id of this phone for the anonymous statistics
     val queue: List<Queued> = emptyList(),
+    val moved: Boolean = false,      // the data of the first app version has been taken over
 ) {
     fun json(): JSONObject = JSONObject().put("lang", lang).put("seconds", seconds).put("cal", cal).put("clearOnly", clearOnly).put("watch", watch).put("pos", pos)
         .put("remind", remind).put("wearNote", wearNote).put("wearDays", wearDays).put("share", share).put("device", device)
-        .put("queue", JSONArray(queue.map { JSONObject().put("ts", it.ts).put("b", it.body).put("n", it.tries) }))
+        .put("queue", JSONArray(queue.map { JSONObject().put("ts", it.ts).put("b", it.body).put("n", it.tries) })).put("moved", moved)
 
     companion object {
+        val LENGTHS = listOf(60, 120, 180)       // seconds of a measurement
+        val PERIODS = listOf(30, 90, 365, 0)     // days of the wear statistics
         fun of(o: JSONObject): Settings { val d = Settings()
-            return Settings(o.str("lang"), o.num("seconds")?.roundToInt()?.takeIf { it in listOf(60, 120, 180) } ?: d.seconds, (o.num("cal") ?: 0.0).coerceIn(-60.0, 60.0),
+            return Settings(o.str("lang"), o.num("seconds")?.roundToInt()?.takeIf { it in LENGTHS } ?: d.seconds, (o.num("cal") ?: 0.0).coerceIn(-60.0, 60.0),
                 o.flag("clearOnly"), o.str("watch"), Pos.of(o.str("pos"))?.key ?: d.pos, o.flag("remind"), o.flag("wearNote"),
-                o.num("wearDays")?.roundToInt() ?: d.wearDays, o.flag("share"), o.str("device"),
-                o.list("queue").mapNotNull { q -> Queued(q.num("ts")?.toLong() ?: return@mapNotNull null, q.str("b"), q.num("n")?.toInt() ?: 0) })
+                o.num("wearDays")?.roundToInt()?.takeIf { it in PERIODS } ?: d.wearDays, o.flag("share"), o.str("device"),
+                o.list("queue").mapNotNull { q -> Queued(q.num("ts")?.toLong() ?: return@mapNotNull null, q.str("b"), q.num("n")?.toInt() ?: 0) }, o.flag("moved"))
         }
     }
 }

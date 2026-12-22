@@ -64,7 +64,7 @@ fun WearTab(wide: Boolean) {
     if (m.watches.isEmpty()) { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) { Title(tx("착용")); Empty(tx("오늘 찬 시계를 기록해 보세요"), tx("시계를 등록하면 달력에 그날 찬 시계가 남고, 어떤 시계를 자주 차는지 보입니다."), tx("시계 등록하기")) { m.addWatch() } }; return }
     val stats = remember(m.watches, m.store.wear, m.today, m.store.settings.wearDays) { WearStats(m.watches, m.store.wear, m.today, m.store.settings.wearDays) }
     if (wide) Row(Modifier.fillMaxSize().padding(horizontal = SIDE), Arrangement.spacedBy(20.dp)) {
-        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { Title(tx("착용")); Month { open = it }; Idle(); Gap(12.dp); WearNoteRow() }
+        Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { Title(tx("착용"), side = 0.dp); Month { open = it }; Idle(); Gap(12.dp); WearNoteRow() }
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 16.dp, bottom = 24.dp)) { Statistics(stats) }
     } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 28.dp)) {
         Title(tx("착용")); Column(Modifier.padding(horizontal = SIDE)) { Month { open = it }; Idle(); Gap(12.dp); WearNoteRow(); Gap(14.dp); Statistics(stats) }

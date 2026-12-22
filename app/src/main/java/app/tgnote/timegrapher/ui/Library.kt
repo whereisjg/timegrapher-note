@@ -78,6 +78,7 @@ private fun WatchRows(now: String?, onPick: (Watch) -> Unit) {
     val m = LocalApp.current; val ws = m.watches
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
         Title(tx("보관함"), if (ws.isEmpty()) null else tx("시계 {0}개", m.store.watches.size)) { IconBtn(Icon.Plus, tx("새 시계 추가"), color = Ui.c.gold, size = 26.dp) { m.addWatch() } }
+        if (m.moving != null) Box(Modifier.padding(horizontal = SIDE).padding(bottom = 12.dp)) { NotMoved() }
         if (ws.isEmpty()) { Empty(tx("아직 등록한 시계가 없습니다"), tx("시계를 등록하면 측정 기록, 자세별 오차, 오버홀 시기, 착용 기록이 시계마다 모입니다."), tx("시계 등록하기")) { m.addWatch() }; return@Column }
         Column(Modifier.padding(horizontal = SIDE)) {
             val due = ws.filter { w -> serviceOf(w, m.today)?.let { it.state != Due.OK } == true }

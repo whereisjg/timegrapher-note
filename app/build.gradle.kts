@@ -1,5 +1,7 @@
 plugins {
     id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // Closed-test builds unlock Pro for every tester (gradle.properties: proFreeTesting=true). Anything else keeps Pro locked.
@@ -14,12 +16,13 @@ android {
         applicationId = "app.tgnote.timegrapher"   // 첫 업로드 후에는 바꿀 수 없음
         minSdk = 24
         targetSdk = 36
-        versionCode = 12                           // 업로드할 때마다 1씩 올리기
-        versionName = if (proFree) "1.2.8-test" else "1.2.8"
+        versionCode = 13                           // 업로드할 때마다 1씩 올리기
+        versionName = if (proFree) "2.0.0-test" else "2.0.0"
         resValue("bool", "pro_free", proFree.toString())
     }
 
     buildFeatures {
+        compose = true
         resValues = true
     }
 
@@ -40,6 +43,19 @@ android {
     }
 }
 
+kotlin {
+    compilerOptions { jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17 }
+}
+
 dependencies {
+    implementation(platform("androidx.compose:compose-bom:2025.06.01"))
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.activity:activity-compose:1.10.1")
+    implementation("androidx.core:core-ktx:1.16.0")
     implementation("com.android.billingclient:billing:8.0.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")   // the one in android.jar is an empty shell
 }

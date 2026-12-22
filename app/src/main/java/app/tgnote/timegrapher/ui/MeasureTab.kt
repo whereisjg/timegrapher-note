@@ -235,7 +235,8 @@ fun RecLine(r: Rec, w: Watch?, onClick: (() -> Unit)? = null) {
         if (w != null) { WatchPic(w, 38.dp); GapW(13.dp) } else { PosPic(Pos.of(r.pos) ?: Pos.UP, 30.dp, Ui.c.muted, Ui.c.gold); GapW(13.dp) }
         Column(Modifier.weight(1f)) {
             T(if (w != null) w.name else posText(r.pos), Ui.t.bodyB, max = 1)
-            T(listOf(if (w != null) posText(r.pos) else "", agoText(Day.of(r.ts), m.today), timeText(r.ts)).filter { it.isNotEmpty() }.joinToString(" · "), Ui.t.small, Ui.c.muted, max = 1)
+            val ago = agoText(Day.of(r.ts), m.today); val today = Day.of(r.ts) == m.today
+            T(if (w == null) ago + " · " + timeText(r.ts) else posText(r.pos) + " · " + if (today) timeText(r.ts) else ago, Ui.t.small, Ui.c.muted, max = 1)
             // why this one stays out of the averages and the statistics
             if (r.moved) T(tx("측정 중 움직임"), Ui.t.tiny, Ui.c.warn) else if ((r.snr ?: SNR_MIN) < SNR_MIN) T(tx("약한 신호"), Ui.t.tiny, Ui.c.warn)
         }

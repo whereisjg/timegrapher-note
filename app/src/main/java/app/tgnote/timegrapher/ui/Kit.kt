@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.VisualTransformation
@@ -80,8 +81,10 @@ val PILL: Shape = RoundedCornerShape(50)
 var words: (String) -> String = { it }
 
 @Composable
-fun T(s: String, style: TextStyle = Ui.t.body, color: Color = Ui.c.ink, modifier: Modifier = Modifier, align: TextAlign? = null, max: Int = Int.MAX_VALUE) =
-    Text(words(s), modifier, color, style = style, textAlign = align, maxLines = max, overflow = TextOverflow.Ellipsis)
+fun T(s: String, style: TextStyle = Ui.t.body, color: Color = Ui.c.ink, modifier: Modifier = Modifier, align: TextAlign? = null, max: Int = Int.MAX_VALUE) {
+    val shown = words(s)   // the screen reader gets the text without the joiners
+    Text(shown, if (shown == s) modifier else modifier.semantics { text = AnnotatedString(s) }, color, style = style, textAlign = align, maxLines = max, overflow = TextOverflow.Ellipsis)
+}
 
 @Composable
 fun T(s: AnnotatedString, style: TextStyle = Ui.t.body, color: Color = Ui.c.ink, modifier: Modifier = Modifier, align: TextAlign? = null) = Text(s, modifier, color, style = style, textAlign = align)
@@ -285,7 +288,7 @@ fun TopBar(title: String, onBack: () -> Unit, close: Boolean = false, end: @Comp
 
 /** big title of a tab */
 @Composable
-fun Title(s: String, sub: String? = null, end: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(start = SIDE + 4.dp, end = 10.dp, top = 14.dp, bottom = 10.dp).heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
+fun Title(s: String, sub: String? = null, side: Dp = SIDE, end: @Composable RowScope.() -> Unit = {}) = Row(Modifier.fillMaxWidth().padding(start = side + 4.dp, end = maxOf(0.dp, side - 8.dp), top = 14.dp, bottom = 10.dp).heightIn(min = 46.dp), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { T(s, Ui.t.screen, modifier = Modifier.semantics { heading() }); if (sub != null) T(sub, Ui.t.small, Ui.c.muted) }; end()
 }
 

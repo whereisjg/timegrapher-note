@@ -1,85 +1,77 @@
-"""Check that every Korean UI string in index.html has English and Japanese translations.
-Usage: python3 tools/i18n_check.py app/src/main/assets/index.html
-Korean text in the markup and in TX`...` templates must appear as a key of the table D
-inside the i18n <script> (placeholders {0}, {1}... stand for ${...}). Exit code 1 if any is missing.
+"""Check that every Korean text of the app has its four translations in app/src/main/assets/i18n.json.
+Usage: python3 tools/i18n_check.py            exit code 1 if a translation is missing or its placeholders differ
+       python3 tools/i18n_check.py --prune    also removes translations nothing uses any more
+Every string literal with Korean letters in the Kotlin and Java sources counts, and the movement names of catalog.json.
+Literals that are stored or compared but never shown are listed in DATA.
 """
-import re, sys, json
-from html.parser import HTMLParser
+import json, re, sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent / 'app/src/main'
 HAN = re.compile('[가-힣]')
-src = open(sys.argv[1], encoding='utf-8').read()
-# --- split: markup part is before the first engine <script> after </style>; JS parts are <script> bodies
-def js_literals(code, base):
-    """yield (start, end, kind, parts) for ' and ` literals; parts = literal text pieces of a template"""
-    out = []; i = 0; n = len(code)
-    def tmpl(i):  # i at opening backtick; returns end index (after closing backtick), parts, inner spans
-        parts = ['']; j = i + 1
-        while j < n:
-            c = code[j]
-            if c == '\\': parts[-1] += code[j:j+2]; j += 2; continue
-            if c == '`': return j + 1, parts
-            if c == '$' and code[j+1] == '{':
-                j = expr(j + 2); parts.append(''); continue
-            parts[-1] += c; j += 1
-        raise Exception('unterminated template at %d' % i)
-    def expr(j):  # scan JS expression until matching }
-        depth = 0
-        while j < n:
-            c = code[j]
-            if c == '}' and depth == 0: return j + 1
-            if c in '{(': depth += 1
-            elif c in '})': depth -= 1
-            elif c == "'": j = squote(j); continue
-            elif c == '`':
-                e, parts = tmpl(j); out.append((base + j, base + e, 't', parts)); j = e; continue
-            j += 1
-        raise Exception('unterminated expr')
-    def squote(j):
-        k = j + 1
-        while code[k] != "'":
-            k += 2 if code[k] == '\\' else 1
-        out.append((base + j, base + k + 1, 's', [code[j+1:k]])); return k + 1
-    while i < n:
+# stored values of the first version (Model.kt), the language's own name (Lang.kt)
+DATA = {'미지정', '다이얼 위', '다이얼 아래', '9시 아래 (용두 위)', '3시 아래 (용두 아래)', '6시 아래', '12시 아래', '한국어'}
+SKIP = re.compile(r'Regex\(|\bpick\(|when \(Lang\.code\)')     # letter ranges, date patterns that are already chosen by language
+
+
+def literals(code):
+    """(text, line number) of every "…" outside comments; a Kotlin template keeps its $…"""
+    out, i, line = [], 0, 1
+    while i < len(code):
         c = code[i]
-        if code.startswith('//', i) and (i == 0 or code[i-1] != ':' ) and not code.startswith('//', i) is False:
-            pass
-        if code.startswith('/*', i): i = code.index('*/', i) + 2; continue
-        if code.startswith('//', i) and code[i-1] in ' \n\t;{(,)': i = code.index('\n', i); continue
-        if c == "'": i = squote(i); continue
-        if c == '`':
-            e, parts = tmpl(i); out.append((base + i, base + e, 't', parts)); i = e; continue
+        if c == '\n': line += 1
+        if code.startswith('//', i): i = code.find('\n', i); continue
+        if code.startswith('/*', i):
+            e = code.index('*/', i) + 2; line += code.count('\n', i, e); i = e; continue
+        if c == "'":            # a character: 'x', '\n', '"'
+            i = code.index("'", i + (3 if code[i + 1] == '\\' else 2)) + 1; continue
+        if code.startswith('"""', i):
+            e = code.index('"""', i + 3); line += code.count('\n', i, e); i = e + 3; continue
+        if c == '"':
+            j, s, start = i + 1, '', line
+            while code[j] != '"':
+                if code[j] == '\\': s += {'n': '\n', 't': '\t'}.get(code[j + 1], code[j + 1]); j += 2
+                elif code.startswith('${', j):      # skip the expression, literals in it are found on their own
+                    d, k = 0, j + 2
+                    while code[k] != '}' or d:
+                        if code[k] == '"':
+                            q = k + 1
+                            while code[q] != '"': q += 2 if code[q] == '\\' else 1
+                            out.append((code[k + 1:q], line)); k = q
+                        d += (code[k] == '{') - (code[k] == '}'); k += 1
+                    s += '${}'; j = k + 1
+                else: s += code[j]; j += 1
+            out.append((s, start)); i = j + 1; continue
         i += 1
     return out
-lits = []
-for m in re.finditer(r'<script>(.*?)</script>', src, re.S):
-    if len(m.group(1)) < 40 or 'const D = ' in m.group(1): continue
-    lits += js_literals(m.group(1), m.start(1))
-han = [l for l in lits if any(HAN.search(p) for p in l[3])]
 
-keys = []
-for st, en, k, parts in han:
-    if k == 's': continue                      # plain '...' strings are data (e.g. '미지정'), shown via tx()
-    if src[st-2:st] != 'TX':
-        print('Korean template without TX tag:', src[st:st+60].replace('\n', ' ')); keys.append(None); continue
-    keys.append(''.join(p + ('{%d}' % i if i < len(parts) - 1 else '') for i, p in enumerate(parts)))
-head = src[:src.index('<script>\n/* ===== Timegrapher engine')]
-head = re.sub(r'<script>.*?</script>', '', head, flags=re.S)
-class P(HTMLParser):
-    def __init__(s): super().__init__(); s.t = []; s.skip = False; s.lang = False
-    def handle_starttag(s, tag, a):
-        s.skip = tag in ('style', 'script')
-        if tag == 'select' and dict(a).get('id') == 'lang': s.lang = True
-        for k, v in a:
-            if k in ('placeholder', 'aria-label') and v and HAN.search(v): s.t.append(v)
-    def handle_endtag(s, tag):
-        s.skip = False
-        if tag == 'select': s.lang = False
-    def handle_data(s, d):
-        if not s.skip and not s.lang and HAN.search(d): s.t.append(' '.join(d.split()))
-p = P(); p.feed(head)
-D = json.loads(re.search(r'const D = (\{.*?\});\n', src, re.S).group(1).replace('<\\/', '</'))
-missing = [k for k in p.t + keys if k is not None and k not in D]
-bad = [k for k in D if any(sorted(re.findall(r'\{\d\}', t)) != sorted(re.findall(r'\{\d\}', k)) for t in D[k])]
-for k in missing: print('missing translation:', k)
-for k in bad: print('placeholder mismatch:', k)
-print(len(D), 'entries,', len(p.t) + len(keys), 'strings checked')
-sys.exit(1 if missing or bad or None in keys else 0)
+
+used, wrong = {}, []
+for f in sorted((ROOT / 'java').rglob('*')):
+    if f.suffix not in ('.kt', '.java') or f.name == 'Names.kt': continue     # Names.kt: search words, never shown
+    code = f.read_text(encoding='utf-8'); lines = code.split('\n')
+    for text, n in literals(code):
+        if not HAN.search(text) or text in DATA or SKIP.search(lines[n - 1]): continue
+        if '$' in text: wrong.append(f'{f.name}:{n} use {{0}} instead of a template: {text}')
+        used.setdefault(text, f'{f.name}:{n}')
+for key, name in json.loads((ROOT / 'assets/catalog.json').read_text(encoding='utf-8'))['movements']:
+    if HAN.search(name): used.setdefault(name, 'catalog.json')
+
+path = ROOT / 'assets/i18n.json'
+table = json.loads(path.read_text(encoding='utf-8'))
+places = lambda s: sorted(set(re.findall(r'\{\d\}', s)))
+missing = [k for k in used if k not in table]
+for k in missing: wrong.append(f'{used[k]} no translation: {k}')
+for k, v in table.items():
+    if len(v) != 4 or not all(v): wrong.append(f'needs 4 translations: {k}')
+    for t in v:
+        if places(t) != places(k): wrong.append(f'placeholders differ: {k} → {t}')
+        if HAN.search(t.replace('한국어', '')): wrong.append(f'Korean left in: {k} → {t}')
+unused = [k for k in table if k not in used]
+if '--prune' in sys.argv and unused:
+    path.write_text('{\n' + ',\n'.join(json.dumps(k, ensure_ascii=False) + ': ' + json.dumps(v, ensure_ascii=False) for k, v in table.items() if k in used) + '\n}\n', encoding='utf-8')
+    print('removed', len(unused))
+if '--missing' in sys.argv: print(json.dumps(missing, ensure_ascii=False, indent=0))
+else: print('\n'.join(wrong))
+print(len(used), 'texts,', len(table), 'translations,', len(missing), 'missing,', len(unused), 'unused')
+sys.exit(1 if wrong else 0)

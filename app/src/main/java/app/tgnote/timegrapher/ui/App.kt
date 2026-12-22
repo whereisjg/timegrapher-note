@@ -88,9 +88,28 @@ fun App(m: AppModel, back: @Composable (Boolean, () -> Unit) -> Unit = { _, _ ->
                 keep.SaveableStateProvider(p.toString()) { Show(p, wide) }
             }
         }
+        val mv = m.moving; if (mv == AppModel.Moving.RUNS || mv == AppModel.Moving.FAILED) Moving(m, mv)
+        val full = tx("저장하지 못했습니다. 휴대폰의 저장 공간을 확인해 주세요."); LaunchedEffect(m.store.failed) { if (m.store.failed) m.say(full) }
         Toast(m, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (wide || top != null) 14.dp else 78.dp))
     }
 }
+
+/** the first start after the update: the records of the old version are brought over before anything else is done */
+@Composable
+private fun Moving(m: AppModel, now: AppModel.Moving) = Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = {}).paper().windowInsetsPadding(WindowInsets.safeDrawing).padding(30.dp), Alignment.Center) {
+    Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Dial("ivory", 120.dp); Gap(24.dp)
+        if (now == AppModel.Moving.RUNS) { T(tx("기록을 옮기고 있습니다"), Ui.t.name, align = TextAlign.Center); Gap(8.dp); T(tx("새로 만든 화면으로 시계와 측정 기록을 가져옵니다. 잠시만 기다려 주세요."), Ui.t.body, Ui.c.muted, align = TextAlign.Center) }
+        else {
+            T(tx("이전 버전의 기록을 아직 옮기지 못했습니다"), Ui.t.name, align = TextAlign.Center); Gap(8.dp)
+            T(tx("기록은 지워지지 않고 휴대폰에 그대로 있습니다."), Ui.t.body, Ui.c.muted, align = TextAlign.Center); Gap(22.dp)
+            Primary(tx("다시 옮기기"), Modifier.fillMaxWidth()) { m.move() }; Gap(4.dp); TextBtn(tx("나중에 하기"), color = Ui.c.muted) { m.moving = AppModel.Moving.LATER }
+        }
+    }
+}
+/** the same, for someone who goes on without the old records for now */
+@Composable
+fun NotMoved() { val m = LocalApp.current; Banner(Tone.WARN, tx("이전 버전의 기록을 아직 옮기지 못했습니다"), tx("기록은 지워지지 않고 휴대폰에 그대로 있습니다."), action = tx("다시 옮기기")) { m.move() } }
 
 /** pages come in from the side, the measurement and pro from below */
 private fun turn(from: Pair<Page?, Int>, to: Pair<Page?, Int>): ContentTransform {

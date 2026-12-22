@@ -58,7 +58,7 @@ fun MoreTab() {
     Scroll {
         Title(tx("더보기"))
         Column(Modifier.padding(horizontal = SIDE)) {
-            if (m.moving == AppModel.Moving.FAILED) { Banner(Tone.WARN, tx("이전 버전의 기록을 다 옮기지 못했습니다"), tx("기록은 지워지지 않고 그대로 있습니다. 눌러서 다시 옮겨 보세요."), action = tx("다시 옮기기")) { m.host.importOld() }; Gap(12.dp) }
+            if (m.moving != null) { NotMoved(); Gap(12.dp) }
             ProCard(); Gap(6.dp)
             Heading(tx("알림"))
             Rows(Modifier,

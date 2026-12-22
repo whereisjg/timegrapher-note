@@ -24,6 +24,7 @@ import app.tgnote.timegrapher.logic.Sound
 import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import org.json.JSONArray
+import org.json.JSONObject
 
 /** What only Android can do. The desktop preview of the screens has a stand-in. A cancelled choice does not call back; null / false = it failed. */
 interface Host {
@@ -40,7 +41,8 @@ interface Host {
     /** wear days noted by the buttons of the lunchtime question since the last call: [{d, wid}] */
     fun takeWear(): String
     fun pickPhoto(camera: Boolean, done: (ImageBitmap?) -> Unit)
-    fun pickSound(done: (Sound?) -> Unit)
+    /** a recording was chosen: [picked] gets what reads it, to be called in the background */
+    fun pickSound(picked: (read: () -> Sound?) -> Unit)
     fun pickText(done: (String?) -> Unit)
     fun save(name: String, mime: String, write: (OutputStream) -> Unit, done: (Boolean) -> Unit)
     fun sharePng(name: String, png: ByteArray)
@@ -52,8 +54,8 @@ interface Host {
     fun openSettings()
     fun buy(plan: String)
     fun manage()
-    /** reads the data of the app's first (HTML) version once more */
-    fun importOld()
+    /** everything in the browser storage of the app's first (HTML) version, null = could not be read */
+    fun readOld(done: (JSONObject?) -> Unit)
 }
 
 /** The subscription as Google Play reports it; prices are Play's own texts for this country. [save] = percent the year costs less than twelve months. */
@@ -78,7 +80,9 @@ class Snack(val text: String, val action: String? = null, val run: () -> Unit = 
 /** The state of the app outside the screens. It lives as long as the process, so turning the phone does not lose a measurement. */
 class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val clock: () -> Long = System::currentTimeMillis, net: (String, String) -> String = Share.Companion::http) {
     val share = Share(store, scope, net)
-    var shop by mutableStateOf(Shop())
+    var shop by mutableStateOf(Shop()); private set
+    /** Google Play reported the subscription or the prices; with pro switched on or off other watches are reminded of */
+    fun play(s: Shop) { val was = pro; shop = s; if (started && s.pro != was) syncAlarms() }
     val pro: Boolean get() = shop.pro
     var today by mutableStateOf(Day.of(clock())); private set
 
@@ -128,8 +132,8 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
             session = Session(this, w, p).also { it.listen() }; open(Page.Measuring)
         }
     }
-    fun measureFile() = host.pickSound { s ->
-        session?.close(); session = Session(this, watch, pos).also { it.file(s) }; open(Page.Measuring)
+    fun measureFile() = host.pickSound { read ->
+        session?.close(); session = Session(this, watch, pos).also { it.file(read) }; open(Page.Measuring)
     }
     fun leaveSession() {
         val s = session; pages.remove(Page.Measuring); session = null
@@ -168,6 +172,7 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     /** the app came to the front: another day perhaps, and watches picked from the notification */
     fun tick() {
         val d = Day.of(clock()); val new = d != today; today = d
+        if (moving != null) return      // the watches the notes belong to are not here yet
         val picked = try { JSONArray(host.takeWear()).objects().mapNotNull(Worn::of) } catch (e: Exception) { emptyList() }
         if (picked.isNotEmpty()) store.addWear(picked)
         if (new || picked.isNotEmpty()) syncWear()
@@ -175,9 +180,22 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     }
     fun hide() { session?.interrupt(); store.flush() }
 
-    /** moving the data of the first app version: null = nothing to do */
+    // ---- the data of the first app version ----
+    /** null = nothing to do; LATER = it failed and the user goes on without it for now */
     var moving by mutableStateOf<Moving?>(null)
-    enum class Moving { RUNS, FAILED }
+    enum class Moving { RUNS, FAILED, LATER }
+
+    private var started = false
+    /** once, when the app starts; [old] = this phone had the first version */
+    fun start(old: Boolean) { if (started) return; started = true; if (old && !store.settings.moved) move() else syncAlarms() }
+    fun move() {
+        moving = Moving.RUNS
+        host.readOld { keys ->
+            if (keys == null || !store.takeOld(keys)) { moving = Moving.FAILED; return@readOld }
+            Lang.code = store.settings.lang.ifEmpty { Lang.ofPhone() }; moving = null
+            syncAlarms(); if (store.settings.share) share.switch(true); tick()
+        }
+    }
 
     companion object { const val FREE_WATCHES = 1; const val FREE_RECORDS = 5 }
 }

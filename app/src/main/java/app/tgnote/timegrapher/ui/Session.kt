@@ -96,19 +96,19 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
                 }
                 if (l.sec >= Live.needs(bph) && now >= next && calc?.isActive != true) calc = m.scope.launch {
                     val t = System.nanoTime()
-                    try { val r = measure(l.sound(), l.sr); if (phase == Phase.RUN) reading = Reading(r, set.cal) } catch (e: Tg.Failure) { /* the next one may do */ }
+                    try { val r = measure { l.sound() to l.sr }; if (phase == Phase.RUN) reading = Reading(r, set.cal) } catch (e: Tg.Failure) { /* the next one may do */ }
                     val end = System.nanoTime(); next = end + 3 * (end - t)      // a quarter of the time at most, so slow phones stay cool
                 }
             }
         }
     }
-    private suspend fun measure(x: FloatArray, sr: Int): Tg.Result = withContext(Dispatchers.Default) { Tg.measure(x, sr, bph, la, clear, own = true) }
+    private suspend fun measure(sound: () -> Pair<FloatArray, Int>): Tg.Result = withContext(Dispatchers.Default) { val (x, sr) = sound(); Tg.measure(x, sr, bph, la, clear, own = true) }
 
     /** ends the recording and works out the result from everything recorded */
     private suspend fun finish() {
         val l = live ?: return
         m.host.stopMic(); phase = Phase.WORK; ts = m.clock(); calc?.join()
-        settle { measure(l.sound(), l.sr) }
+        settle { measure { l.sound() to l.sr } }
     }
     private suspend fun settle(run: suspend () -> Tg.Result) {
         try { val r = Reading(run(), set.cal); reading = r; if (r.usable) phase = Phase.DONE else fail(QUIET()) }
@@ -124,11 +124,13 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
 
     // ---- from a file ----
     var fromFile = false; private set
-    fun file(s: Sound?) {
-        fromFile = true; ts = m.clock()
-        if (s == null) { fail(tx("이 파일을 읽지 못했습니다. m4a, mp3, wav 녹음 파일로 다시 시도해 주세요.")); return }
-        phase = Phase.WORK; sec = s.x.size.toFloat() / s.sr
-        job = m.scope.launch { settle { measure(s.x, s.sr) } }
+    fun file(read: () -> Sound?) {
+        fromFile = true; ts = m.clock(); phase = Phase.WORK
+        job = m.scope.launch {
+            val s = withContext(Dispatchers.IO) { try { read() } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null } }
+            if (s == null) { fail(tx("이 파일을 읽지 못했습니다. m4a, mp3, wav 녹음 파일로 다시 시도해 주세요.")); return@launch }
+            sec = s.x.size.toFloat() / s.sr; settle { measure { s.x to s.sr } }
+        }
     }
 
     // ---- afterwards ----

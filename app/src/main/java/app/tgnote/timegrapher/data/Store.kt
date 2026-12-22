@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import app.tgnote.timegrapher.core.Day
+import app.tgnote.timegrapher.core.Lang
 import app.tgnote.timegrapher.core.objects
 import app.tgnote.timegrapher.core.str
 import java.io.File
@@ -26,15 +27,13 @@ class Store(private val dir: File) {
     /** in day order */
     var wear by mutableStateOf<List<Worn>>(emptyList()); private set
     var settings by mutableStateOf(Settings()); private set
-    /** the last write failed (storage full): shown until a write succeeds again */
+    /** something could not be written (storage full); it is tried again with the next change and when the app is left */
     var failed by mutableStateOf(false); private set
 
     private val io = Executors.newSingleThreadExecutor { r -> Thread(r, "store") }
-    private inner class Slot(val name: String) { val next = AtomicReference<(() -> String)?>(null); val file get() = File(dir, name) }
+    private inner class Slot(val name: String) { val next = AtomicReference<(() -> String)?>(null); var lost: (() -> String)? = null; val file get() = File(dir, name) }
     private val fWatches = Slot("watches.json"); private val fLog = Slot("log.json"); private val fWear = Slot("wear.json"); private val fSet = Slot("settings.json")
-
-    /** true when this phone has data of the native app (files are only written once something was saved) */
-    val exists: Boolean get() = listOf(fWatches, fLog, fWear, fSet).any { it.file.exists() }
+    private val slots = listOf(fWatches, fLog, fWear, fSet)
 
     init {
         dir.mkdirs()
@@ -54,18 +53,20 @@ class Store(private val dir: File) {
 
     private fun write(s: Slot, text: () -> String) {
         if (s.next.getAndSet(text) != null) return   // a write is already waiting and will take this newer state
-        io.execute {
-            val t = s.next.getAndSet(null) ?: return@execute
-            failed = try {
-                val tmp = File(dir, s.name + ".tmp")
-                FileOutputStream(tmp).use { o -> o.write(t().toByteArray()); o.fd.sync() }
-                !tmp.renameTo(s.file)
-            } catch (e: Exception) { true }
-        }
+        io.execute { retry(s); s.next.getAndSet(null)?.let { put(s, it) } }
     }
+    private fun put(s: Slot, text: () -> String) {
+        val ok = try {
+            val tmp = File(dir, s.name + ".tmp")
+            FileOutputStream(tmp).use { o -> o.write(text().toByteArray()); o.fd.sync() }
+            tmp.renameTo(s.file)
+        } catch (e: Exception) { false }
+        s.lost = if (ok) null else text; failed = slots.any { it.lost != null }
+    }
+    private fun retry(but: Slot?) { for (s in slots) if (s != but) s.lost?.let { if (s.next.get() == null) put(s, it) } }
 
-    /** waits until everything is on disk (app going to the background) */
-    fun flush() { try { io.submit {}.get(3, TimeUnit.SECONDS) } catch (e: Exception) { /* still writing: the thread goes on */ } }
+    /** waits until everything is on disk (app going to the background); true = all of it is */
+    fun flush(): Boolean { try { io.submit { retry(null) }.get(3, TimeUnit.SECONDS) } catch (e: Exception) { return false /* still writing: the thread goes on */ }; return !failed }
 
     private fun saveWatches() { val l = watches; write(fWatches) { JSONArray(l.map { it.json() }).toString() } }
     private fun saveLog() { val l = log; write(fLog) { JSONArray(l.map { it.json() }).toString() } }
@@ -86,7 +87,6 @@ class Store(private val dir: File) {
     fun remove(id: String) { watches = watches.filter { it.id != id }; saveWatches() }
     /** back to where it was (undo) */
     fun restore(w: Watch, at: Int) { if (watch(w.id) == null) { watches = watches.toMutableList().apply { add(at.coerceIn(0, size), w) }; saveWatches() } }
-    fun move(id: String, to: Int) { val w = watch(id) ?: return; watches = watches.filter { it.id != id }.toMutableList().apply { add(to.coerceIn(0, size), w) }; saveWatches() }
 
     // ---- records ----
     fun recs(w: Watch): List<Rec> = log.filter { it.wid == w.id }
@@ -109,12 +109,32 @@ class Store(private val dir: File) {
         saveWatches(); saveLog(); saveWear()
         set { it.copy(cal = b.cal ?: it.cal, queue = emptyList()) }
     }
-    /** adds what is missing here (data of the earlier app version) */
-    fun merge(b: Backup) {
+    /** adds what is missing here */
+    private fun merge(b: Backup) {
         val ids = watches.map { it.id }.toSet(); watches = watches + b.watches.filter { it.id !in ids }
         val ts = log.map { it.ts }.toSet(); log = link((log + b.log.filter { it.ts !in ts }).sortedBy { it.ts }, watches)
         wear = (wear + (b.wear ?: emptyList())).distinct().sortedBy { it.day }
         saveWatches(); saveLog(); saveWear()
+    }
+    /**
+     * Takes over the data of the first version of the app, an HTML page: [keys] = everything in its browser storage.
+     * True once it is all on disk; only then is it not asked for again.
+     */
+    fun takeOld(keys: JSONObject): Boolean {
+        fun list(k: String) = try { JSONArray(keys.str(k)) } catch (e: Exception) { null }
+        val fresh = watches.isEmpty() && log.isEmpty()
+        merge(Backup.of(list("tg-watches-v1"), list("tg-log-v1"), list("tg-wear-v1"), null, null))
+        if (fresh) set { s -> s.copy(
+            lang = keys.str("tg-lang").takeIf { c -> Lang.all.any { it.first == c } } ?: s.lang,
+            seconds = keys.str("tg-dur").toIntOrNull()?.takeIf { it in Settings.LENGTHS } ?: s.seconds,
+            cal = keys.str("tg-cal").toDoubleOrNull()?.takeIf { it.isFinite() }?.coerceIn(-60.0, 60.0) ?: s.cal,
+            watch = keys.str("tg-cur-watch"), remind = keys.str("tg-remind") == "1", wearNote = keys.str("tg-wearnote") == "1",
+            wearDays = keys.str("tg-wsper").toIntOrNull()?.takeIf { it in Settings.PERIODS } ?: s.wearDays,
+            share = keys.str("tg-share") == "1") }
+        set { s -> s.copy(device = s.device.ifEmpty { keys.str("tg-device") }) }   // what this phone sent stays its own and can be deleted
+        if (!flush()) return false
+        set { it.copy(moved = true) }
+        return true
     }
     // the oldest records only carry the watch's name
     private fun link(l: List<Rec>, ws: List<Watch>) = l.map { r -> if (r.wid != null) r else ws.find { it.name == r.watch }?.let { r.copy(wid = it.id) } ?: r }

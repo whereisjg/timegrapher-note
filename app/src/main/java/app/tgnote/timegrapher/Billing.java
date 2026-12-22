@@ -1,9 +1,9 @@
 package app.tgnote.timegrapher;
 
+import android.app.Activity;
+import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebView;
 import com.android.billingclient.api.AcknowledgePurchaseParams;
 import com.android.billingclient.api.BillingClient;
 import com.android.billingclient.api.BillingClientStateListener;
@@ -28,8 +28,10 @@ import org.json.JSONObject;
 public class Billing implements PurchasesUpdatedListener {
     static final String PRODUCT_ID = "pro_sub";
 
-    private final MainActivity act;
-    private final WebView web;
+    /** The state, the prices or a purchase changed (on any thread). note = Korean source text to show, or null; {0} in it stands for code. */
+    interface Listener { void changed(String note, int code); }
+
+    private final Listener listener;
     private final SharedPreferences prefs;
     private final BillingClient client;
     private volatile ProductDetails details;
@@ -37,16 +39,19 @@ public class Billing implements PurchasesUpdatedListener {
     // proFreeTesting=true (resource pro_free); a normal release bundle is neither
     private final boolean debug;
 
-    Billing(MainActivity act, WebView web) {
-        this.act = act;
-        this.web = web;
-        this.prefs = act.getSharedPreferences("billing", 0);
-        this.debug = (act.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 || act.getResources().getBoolean(R.bool.pro_free);
-        this.client = BillingClient.newBuilder(act)
+    Billing(Context c, Listener listener) {
+        this.listener = listener;
+        this.prefs = c.getSharedPreferences("billing", 0);
+        this.debug = (c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 || c.getResources().getBoolean(R.bool.pro_free);
+        this.client = BillingClient.newBuilder(c)
                 .setListener(this)
                 .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
                 .enableAutoServiceReconnection()
                 .build();
+        connect();
+    }
+
+    private void connect() {
         client.startConnection(new BillingClientStateListener() {
             @Override
             public void onBillingSetupFinished(BillingResult r) {
@@ -63,83 +68,51 @@ public class Billing implements PurchasesUpdatedListener {
         });
     }
 
-    // ---- called from the page ----
+    // ---- called from the app (main thread) ----
 
-    @JavascriptInterface
-    public boolean isPro() {
+    boolean isPro() {
         return debug || prefs.getBoolean("pro", false);
     }
 
     /** an actual Play subscription (pro can also be open without one in test builds) */
-    @JavascriptInterface
-    public boolean subscribed() {
+    boolean subscribed() {
         return prefs.getBoolean("pro", false);
     }
 
-    @JavascriptInterface
-    public String price() {
-        return prefs.getString("price", "");
-    }
-
-    /** {"monthly":"₩1,900","yearly":"₩14,900","trial":7} — prices as Play formats them for this user's country */
-    @JavascriptInterface
-    public String prices() {
+    /**
+     * {"monthly":"₩2,900","yearly":"₩24,900","monthlyMicros":2900000000,"yearlyMicros":24900000000,"currency":"KRW","trial":7}
+     * — prices as Play formats them for this user's country, kept for the next start
+     */
+    String prices() {
         return prefs.getString("prices", "{}");
     }
 
-    /** opens Play's subscription page for this app (cancel, change plan, payment method) */
-    @JavascriptInterface
-    public void manage() {
-        act.runOnUiThread(() -> {
-            try {
-                android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse("https://play.google.com/store/account/subscriptions?sku=" + PRODUCT_ID
-                                + "&package=" + act.getPackageName()));
-                act.startActivity(i);
-            } catch (Exception ignored) {
-            }
-        });
-    }
-
-    @JavascriptInterface
-    public void refresh() {
+    /** asks Play again; connects first when that failed before (Play was being updated, for instance) */
+    void refresh() {
         if (client.isReady()) {
             queryOwned();
             if (details == null) queryDetails();
-        }
-    }
-
-    @JavascriptInterface
-    public void buy() {
-        buyPlan("monthly");
+        } else if (client.getConnectionState() == BillingClient.ConnectionState.DISCONNECTED) connect();
     }
 
     /** plan: "monthly" or "yearly" (the base plan id in Play Console) */
-    @JavascriptInterface
-    public void buyPlan(String plan) {
-        act.runOnUiThread(() -> {
-            String token = details == null ? null : offerToken(details, plan);
-            if (!client.isReady() || token == null) {
-                push(null, "구글 플레이 결제에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 눌러 주세요.", true);
-                if (client.isReady()) queryDetails();
-                return;
-            }
-            BillingFlowParams.ProductDetailsParams pdp = BillingFlowParams.ProductDetailsParams.newBuilder()
-                    .setProductDetails(details)
-                    .setOfferToken(token)
-                    .build();
-            BillingFlowParams params = BillingFlowParams.newBuilder()
-                    .setProductDetailsParamsList(Collections.singletonList(pdp))
-                    .build();
-            BillingResult r = client.launchBillingFlow(act, params);
-            if (r.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) queryOwned();
-            else if (r.getResponseCode() != BillingClient.BillingResponseCode.OK)
-                push(null, "결제 창을 열지 못했습니다. (" + r.getResponseCode() + ")", true);
-        });
-    }
-
-    void close() {
-        client.endConnection();
+    void buyPlan(Activity act, String plan) {
+        String token = details == null ? null : offerToken(details, plan);
+        if (!client.isReady() || token == null) {
+            listener.changed("구글 플레이 결제에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 후 다시 눌러 주세요.", 0);
+            refresh();
+            return;
+        }
+        BillingFlowParams.ProductDetailsParams pdp = BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(details)
+                .setOfferToken(token)
+                .build();
+        BillingFlowParams params = BillingFlowParams.newBuilder()
+                .setProductDetailsParamsList(Collections.singletonList(pdp))
+                .build();
+        int code = client.launchBillingFlow(act, params).getResponseCode();
+        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) queryOwned();
+        else if (code != BillingClient.BillingResponseCode.OK) listener.changed("결제 창을 열지 못했습니다. ({0})", code);
     }
 
     // ---- Play callbacks ----
@@ -152,7 +125,7 @@ public class Billing implements PurchasesUpdatedListener {
         } else if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
             queryOwned();
         } else if (code != BillingClient.BillingResponseCode.USER_CANCELED) {
-            push(null, "결제가 완료되지 않았습니다. (" + code + ")", true);
+            listener.changed("결제가 완료되지 않았습니다. ({0})", code);
         }
     }
 
@@ -178,15 +151,19 @@ public class Billing implements PurchasesUpdatedListener {
                     if (ph.isEmpty()) continue;
                     // the last phase is the regular price; a free first phase is the trial (P7D → 7 days)
                     ProductDetails.PricingPhase last = ph.get(ph.size() - 1);
-                    if (od.getOfferId() == null) o.put(od.getBasePlanId(), last.getFormattedPrice());
+                    if (od.getOfferId() == null) {
+                        o.put(od.getBasePlanId(), last.getFormattedPrice());
+                        o.put(od.getBasePlanId() + "Micros", last.getPriceAmountMicros());
+                        o.put("currency", last.getPriceCurrencyCode());
+                    }
                     ProductDetails.PricingPhase first = ph.get(0);
                     if (ph.size() > 1 && first.getPriceAmountMicros() == 0) trial = Math.max(trial, days(first.getBillingPeriod()));
                 }
                 o.put("trial", trial);
-                prefs.edit().putString("prices", o.toString()).putString("price", o.optString("monthly", "")).apply();
+                prefs.edit().putString("prices", o.toString()).apply();
             } catch (Exception ignored) {
             }
-            push(null, null, false);
+            listener.changed(null, 0);
         });
     }
 
@@ -237,7 +214,7 @@ public class Billing implements PurchasesUpdatedListener {
             acknowledge(p);
             setPro(true, fresh ? "프로 구독이 시작되었습니다. 고맙습니다!" : null);
         } else if (p.getPurchaseState() == Purchase.PurchaseState.PENDING) {
-            push(null, "결제가 승인 대기 중입니다. 완료되면 프로가 자동으로 켜집니다.", false);
+            listener.changed("결제가 승인 대기 중입니다. 완료되면 프로가 자동으로 켜집니다.", 0);
         }
     }
 
@@ -249,21 +226,8 @@ public class Billing implements PurchasesUpdatedListener {
         client.acknowledgePurchase(ap, r -> { });
     }
 
-    private void setPro(boolean v, String msg) {
+    private void setPro(boolean v, String note) {
         prefs.edit().putBoolean("pro", v).apply();
-        push(v || debug, msg, false);
-    }
-
-    private void push(Boolean pro, String msg, boolean err) {
-        try {
-            JSONObject o = new JSONObject();
-            o.put("pro", pro == null ? JSONObject.NULL : pro);
-            o.put("price", prefs.getString("price", ""));
-            if (msg != null) o.put("msg", msg);
-            o.put("err", err);
-            final String js = "window.__billing&&window.__billing(" + o.toString() + ")";
-            web.post(() -> web.evaluateJavascript(js, null));
-        } catch (Exception ignored) {
-        }
+        listener.changed(note, 0);
     }
 }
