@@ -21,6 +21,8 @@ exports.sim=o=>{const r=R(o.seed),sr=48000,dur=o.dur||60,T=3600/o.bph,P=T/(1+o.r
  const mk=()=>({u:voice(3,3500,11000,.0002,.0007),i:voice(3,3000,9000,.0002,.0008),d:voice(4,2500,10000,.0004,.0016)});
  const A=mk(),B=o.sameVoice?A:{u:A.u.map(v=>({...v,a:v.a*r.r(.6,1.4)})),i:A.i.map(v=>({...v,a:v.a*r.r(.6,1.4)})),d:A.d.map(v=>({...v,a:v.a*r.r(.6,1.4)}))};
  const gU=o.gU||.15,gI=o.gI||.35,iA=o.loud?r.r(.2,1.3):gI,iB=o.loud?r.r(.2,1.3):gI,skew=r.r(.7,1.3);
+ // Co-Axial (lift angle 40 or less): unlock, loud impulse, loud lock; the direct and the lever beat differ in timing and loudness
+ const cx=o.la<=40&&!o.lever,cs=cx&&(()=>{const e=r.r(0,.13),s=r.u()<.5?1:-1,k=(u,l)=>({u:r.r(.1,.35),i:r.r(1,1.5),d:r.r(.5,1),f:r.r(u,l)}),a=k(.61,.70),b=k(.47,.57);a.l=1-s*e/2;b.l=1+s*e/2;return r.u()<.5?[a,b]:[b,a]})();
  const put=(t,V,g)=>{const i0=Math.ceil(t*sr);for(const v of V){const n=Math.min(v.d*7*sr,x.length-i0);for(let k=0;k<n;k++){const i=i0+k;if(i<0)continue;const s=i/sr-t;x[i]+=g*v.a*Math.min(1,s/.00008)*Math.exp(-s/v.d)*Math.sin(2*Math.PI*v.f*s+v.ph)}}};
  let tb=r.r(.01,.2),w=0;const ts=[],ns=[];const teeth=o.teeth||20,ph=r.r(0,6.28);
  for(let n=0;;n++){if(n){if(o.wander)w+=-w*P/10+o.wander*Math.sqrt(2*P/10)*r.g();tb+=P*(1-w/86400)}
@@ -28,6 +30,7 @@ exports.sim=o=>{const r=R(o.seed),sr=48000,dur=o.dur||60,T=3600/o.bph,P=T/(1+o.r
   ts.push(t-(n&1?(o.be||0)/1000:0));ns.push(n);
   if(o.drop&&r.u()<o.drop)continue;
   const g=(n&1?skew:1)*Math.exp((o.gj==null?.15:o.gj)*r.g()),V=n&1?B:A;
+  if(cx){const c=cs[n&1],l=dt*c.l;put(t-dt,V.u,c.u*g*Math.exp(.2*r.g()));put(t-dt+c.f*l,V.i,c.i*1.3*g*Math.exp(.1*r.g()));put(t-dt+l,V.d,c.d*g*Math.exp(.1*r.g()));continue}
   put(t-dt,V.u,gU*g*Math.exp(.2*r.g()));put(t-dt*r.r(.52,.56),V.i,(n&1?iB:iA)*g*Math.exp(.2*r.g()));put(t,V.d,g)}
  // noise: level = rms in dB relative to the drop peak(~1..2): white + pink + hum
  const nl=o.noise==null?.01:o.noise;let b0=0,b1=0,b2=0;for(let i=0;i<x.length;i++){const q=r.g();b0=.99765*b0+q*.099046;b1=.963*b1+q*.2965164;b2=.57*b2+q*1.0526913;x[i]+=nl*(.6*r.g()+.5*(b0+b1+b2+q*.1848))+.05*Math.sin(2*Math.PI*60*i/sr)}
