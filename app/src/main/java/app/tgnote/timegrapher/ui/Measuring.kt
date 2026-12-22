@@ -75,7 +75,7 @@ fun MeasuringPage(wide: Boolean) {
                     // lying on its side: what to do with the result stands beside it, not below the edge of the screen
                     flat -> Halves({ Numbers(s, 220.dp); Verdict(s) }) { After(s) { image = true }; Gap(20.dp); Details(s) }
                     wide -> Halves({ Numbers(s, 300.dp); Verdict(s); Gap(18.dp); After(s) { image = true } }) { Details(s) }
-                    else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) { Numbers(s, 300.dp); Verdict(s); Gap(18.dp); After(s) { image = true }; Gap(20.dp); Details(s) }
+                    else -> Column(Modifier.fillMaxSize().fadeBelow(20.dp).verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) { Numbers(s, 300.dp); Verdict(s); Gap(18.dp); After(s) { image = true }; Gap(20.dp); Details(s) }
                 }
             }
         }
@@ -86,7 +86,7 @@ fun MeasuringPage(wide: Boolean) {
 /** two columns that scroll on their own */
 @Composable
 private fun Halves(a: @Composable ColumnScope.() -> Unit, b: @Composable ColumnScope.() -> Unit) = Row(Modifier.fillMaxSize().padding(horizontal = SIDE), Arrangement.spacedBy(28.dp)) {
-    for (x in listOf(a, b)) Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, content = x)
+    for (x in listOf(a, b)) Column(Modifier.weight(1f).fillMaxHeight().fadeBelow(20.dp).verticalScroll(rememberScrollState()).padding(bottom = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, content = x)
 }
 
 // ---- while it runs ----

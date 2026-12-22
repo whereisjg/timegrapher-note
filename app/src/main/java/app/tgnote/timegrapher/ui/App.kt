@@ -78,7 +78,7 @@ fun App(m: AppModel, back: @Composable (Boolean, () -> Unit) -> Unit = { _, _ ->
         Row(Modifier.fillMaxSize()) {
             if (rail) Rail(m)
             Column(Modifier.weight(1f).fillMaxHeight()) {
-                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(if (rail) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+                Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(if (rail) WindowInsetsSides.Vertical + WindowInsetsSides.End else WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).then(if (rail) Modifier.fadeBelow(20.dp) else Modifier)) {
                     AnimatedContent(m.tab, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }) { t ->
                         keep.SaveableStateProvider(t) {
                             when (t) { Tab.MEASURE -> MeasureTab(wide); Tab.LIBRARY -> LibraryTab(wide); Tab.WEAR -> WearTab(wide); Tab.LOG -> LogTab(); Tab.MORE -> MoreTab() }

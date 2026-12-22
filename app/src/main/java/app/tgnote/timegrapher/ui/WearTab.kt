@@ -89,9 +89,9 @@ private fun Month(onDay: (Day) -> Unit) {
             val first = mo; val lead = Math.floorMod(first.weekday - weekStart, 7); val n = Day.daysIn(first.year, first.month)
             Column { for (r in 0 until (lead + n + 6) / 7) Row(Modifier.fillMaxWidth()) { for (i in 0..6) { val d = r * 7 + i - lead; Box(Modifier.weight(1f)) { if (d in 0 until n) DayCell(first + d, by[first + d] ?: emptyList(), onDay) } } } }
         }
-        val list = by.filterKeys { it.firstOfMonth == month }; val top = list.values.flatten().groupingBy { it.id }.eachCount().maxByOrNull { it.value }
+        val list = by.filterKeys { it.firstOfMonth == month }; val top = list.values.flatten().groupingBy { it.id }.eachCount().entries.sortedByDescending { it.value }; val first = top.size == 1 || top.size > 1 && top[0].value > top[1].value   // a tie has no winner
         Line(Modifier.padding(horizontal = 8.dp, vertical = 6.dp))
-        T(if (top == null) tx("날짜를 누르면 그날 찬 시계를 기록할 수 있습니다.") else tx("이 달 착용 {0}일", list.size) + " · " + tx("가장 많이 찬 시계: {0} ({1}회)", m.watches.find { it.id == top.key }?.name ?: "", top.value), Ui.t.small, Ui.c.muted, Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp), TextAlign.Center)
+        T(if (top.isEmpty()) tx("날짜를 누르면 그날 찬 시계를 기록할 수 있습니다.") else tx("이 달 착용 {0}일", list.size) + if (first) " · " + tx("가장 많이 찬 시계: {0} ({1}회)", m.watches.find { it.id == top[0].key }?.name ?: "", top[0].value) else "", Ui.t.small, Ui.c.muted, Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = 6.dp), TextAlign.Center)
     }
 }
 

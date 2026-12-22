@@ -80,12 +80,12 @@ fun MeasureTab(wide: Boolean) {
             val worn = m.wear.any { it.day == m.today }; val rest = if (wide) (if (m.watches.isEmpty()) 230 else if (worn) 176 else 292) else if (m.watches.isEmpty()) 598 else if (worn) 528 else 618
             val dial = (maxHeight - rest.dp).coerceIn(if (wide) 120.dp else 132.dp, 248.dp)
             if (wide) Row(Modifier.fillMaxSize().padding(horizontal = SIDE), Arrangement.spacedBy(28.dp)) {
-                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Today(); Chooser(dial) }
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) { Today(); Chooser(dial, true) }
                 Column(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 20.dp)) { Positions(); Gap(20.dp); Start { settings = true }; Gap(12.dp); Recent() }
             } else Column(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f).fillMaxWidth().fadeBelow().verticalScroll(rememberScrollState())) {
                     Box(Modifier.padding(horizontal = SIDE)) { Today() }
-                    Chooser(dial)
+                    Chooser(dial, false)
                     Box(Modifier.padding(horizontal = SIDE)) { Positions() }
                     Gap(14.dp)
                 }
@@ -129,7 +129,7 @@ private fun Today() {
 
 // ---- which watch is measured ----
 @Composable
-private fun Chooser(dial: Dp) {
+private fun Chooser(dial: Dp, wide: Boolean) {
     val m = LocalApp.current; val ws = m.watches
     if (ws.isEmpty()) { FirstWatch(dial); return }
     var list by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope(); val tap = rememberTap()
@@ -141,10 +141,11 @@ private fun Chooser(dial: Dp) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val page = dial + 26.dp
-            HorizontalPager(pager, contentPadding = PaddingValues(horizontal = ((maxWidth - page) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(page), beyondViewportPageCount = 1, key = { ws.getOrNull(it)?.id ?: it }) { i ->
+            HorizontalPager(pager, if (wide) Modifier.fadeSides() else Modifier, contentPadding = PaddingValues(horizontal = ((maxWidth - page) / 2).coerceAtLeast(0.dp)), pageSize = PageSize.Fixed(page), beyondViewportPageCount = 1, key = { ws.getOrNull(it)?.id ?: it }) { i ->
                 val w = ws.getOrNull(i) ?: return@HorizontalPager
                 Box(Modifier.fillMaxWidth().padding(vertical = 14.dp).graphicsLayer {
-                    val d = abs((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(0f, 1f); val s = 1f - 0.34f * d; scaleX = s; scaleY = s; alpha = 1f - 0.62f * d
+                    val to = ((pager.currentPage - i) + pager.currentPageOffsetFraction).coerceIn(-1f, 1f); val d = abs(to); val s = 1f - 0.34f * d; scaleX = s; scaleY = s; alpha = 1f - 0.62f * d
+                    translationX = to * 0.17f * dial.toPx()   // the neighbours shrink towards the chosen watch: enough of them shows to be recognised
                 }, Alignment.Center) {
                     WatchPic(w, dial, Modifier.clip(CircleShape).semantics { contentDescription = w.name }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = choose, role = Role.Button) { if (i == pager.currentPage) list = true else scope.launch { pager.animateScrollToPage(i) } }, crown = w.photo.isEmpty())
                 }

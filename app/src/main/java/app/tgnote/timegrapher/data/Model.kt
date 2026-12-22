@@ -51,13 +51,18 @@ data class Watch(
             if (id.isEmpty() || name.isEmpty()) return null
             val bph = (o.num("bph")?.roundToInt() ?: o.str("bph").toIntOrNull())?.takeIf { it in 10_000..50_000 }
             return fixMovement(Watch(
-                id, name, o.str("brand"), o.str("model"), o.str("modelText").take(60), o.str("mov"), bph,
+                id, wholeName(name, o.str("model")), o.str("brand"), o.str("model"), o.str("modelText").take(60), o.str("mov"), bph,
                 (o.num("la") ?: o.str("la").toDoubleOrNull() ?: LA_USUAL).takeIf { it in LA_MIN..LA_MAX } ?: LA_USUAL,
                 Day.parse(o.str("stamp")), Day.parse(o.str("bought")), Day.parse(o.str("service")),
                 (o.num("svcYears") ?: 5.0).roundToInt().takeIf { it in 1..20 } ?: 5,
                 (o.num("price") ?: o.str("price").toDoubleOrNull() ?: 0.0).coerceIn(0.0, 1e13).roundToLong(),
                 o.str("photo").takeIf(::isPhoto) ?: "", o.str("dial").ifEmpty { "ivory" }, o.str("memo").take(1000),
             ))
+        }
+
+        // Names filled in from the list were once cut at 40 letters, in the middle of the brackets: "… 8 Giorni (PAM00914,"
+        private fun wholeName(s: String, model: String): String {
+            val at = s.lastIndexOf('('); return if (model.isNotEmpty() && s.length in 38..40 && at > 3 && s.indexOf(')', at) < 0) s.substring(0, at).trim() else s
         }
 
         // Movements stored by earlier versions: "bph|lift angle" only, the 3861 with 38° or none (watchmakers and Witschi

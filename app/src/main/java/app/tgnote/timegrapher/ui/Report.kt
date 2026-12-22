@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -22,7 +24,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -51,8 +55,10 @@ import app.tgnote.timegrapher.data.Watch
 fun ReportSheet(r: Rec, w: Watch?, onClose: () -> Unit) {
     val m = LocalApp.current; val t = Ui.t; val fonts = LocalFontFamilyResolver.current
     val img = remember(r, w) { report(r, w, t, TextMeasurer(fonts, Density(1f), LayoutDirection.Ltr, 0)) }
+    // on a low screen the picture leaves room for the buttons below it
+    val most = with(LocalDensity.current) { ((LocalWindowInfo.current.containerSize.height.toDp() - 250.dp) * 0.8f).coerceAtLeast(150.dp) }
     Sheet(tx("결과 이미지"), onClose) {
-        Image(img, tx("결과 이미지"), Modifier.padding(horizontal = 40.dp).fillMaxWidth().aspectRatio(1080f / 1350f).clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.c.line, RoundedCornerShape(12.dp)))
+        Image(img, tx("결과 이미지"), Modifier.align(Alignment.CenterHorizontally).padding(horizontal = 40.dp).widthIn(max = most).fillMaxWidth().aspectRatio(1080f / 1350f).clip(RoundedCornerShape(12.dp)).border(1.dp, Ui.c.line, RoundedCornerShape(12.dp)))
         Row(Modifier.padding(horizontal = 22.dp).padding(top = 18.dp), Arrangement.spacedBy(10.dp)) {
             Secondary(tx("저장"), Modifier.weight(1f), Icon.Save) { m.saveImage(img, r.ts) }; Primary(tx("공유"), Modifier.weight(1f), Icon.Share) { m.shareImage(img, r.ts) }
         }
@@ -78,9 +84,9 @@ private fun report(r: Rec, w: Watch?, t: Type, tm: TextMeasurer): ImageBitmap {
         text(watchText(r, w), t.name, 54f, c.ink, 332f)
         text(posText(r.pos) + "  ·  " + Day.of(r.ts).full + " " + timeText(r.ts), t.body, 30f, c.muted, 408f)
         val g = 2.05f; translate((W - 320 * g) / 2, 470f) { scale(g, Offset.Zero) { gauge(gaugeSpan(r.rate), (r.rate / gaugeSpan(r.rate)).coerceIn(-1.04, 1.04).toFloat(), false, c, tm, t.numXs) } }
-        text(rateText(r.rate), t.huge, 158f, c.ink, 818f)
-        text(tx("초/일") + (r.rateErr?.let { "   ± " + fix(it, 2) } ?: ""), t.body, 34f, c.muted, 1002f)
-        text(rateSentence(r.rate), t.title, 40f, c.ink, 1062f)
+        text(rateText(r.rate), t.huge, 150f, c.ink, 802f)
+        text(tx("초/일") + (r.rateErr?.let { "   ± " + fix(it, 2) } ?: ""), t.body, 34f, c.muted, 1004f)
+        text(rateSentence(r.rate), t.title, 40f, c.ink, 1066f)
         drawLine(c.line, Offset(110f, 1146f), Offset(W - 110, 1146f), 2f)
         listOf(tx("진폭") to ampText(r.amp), tx("비트 에러") to beatText(r.be), tx("진동수") to (r.bph?.let(::intText) ?: "—")).forEachIndexed { i, (n, v) -> val x = 110 + (W - 220) * (i + 0.5f) / 3; text(v, t.num, 46f, c.ink, 1168f, x, 270f); text(n, t.label, 27f, c.muted, 1232f, x, 270f); if (i > 0) { val q = 110 + (W - 220) * i / 3; drawLine(c.line, Offset(q, 1172f), Offset(q, 1264f), 2f) } }
     }

@@ -112,6 +112,11 @@ fun Modifier.fadeBelow(h: Dp = 14.dp): Modifier = graphicsLayer(compositingStrat
     drawContent(); val y = size.height - h.toPx(); drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), y, size.height), Offset(0f, y), Size(size.width, h.toPx()), blendMode = BlendMode.DstIn)
 }
 
+/** the same at both sides, for what is swiped inside a column */
+fun Modifier.fadeSides(w: Dp = 28.dp): Modifier = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+    drawContent(); val k = w.toPx() / size.width; drawRect(Brush.horizontalGradient(0f to Color.Transparent, k to Color.Black, 1f - k to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
+}
+
 /** the page: paper colour with a fine grain, drawn once */
 @Composable
 fun Modifier.paper(): Modifier { val c = Ui.c; return background(c.bg).background(if (c.dark) darkGrain else lightGrain) }

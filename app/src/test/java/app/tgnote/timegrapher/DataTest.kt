@@ -62,6 +62,12 @@ class DataTest {
         for ((k, v) in more) put(k, v)
     }
 
+    @Test fun cutNames() {
+        fun name(n: String, model: String) = Watch.of(JSONObject().put("id", "a").put("name", n).put("model", model))!!.name
+        assertEquals("Panerai Luminor Base 8 Giorni", name("Panerai Luminor Base 8 Giorni (PAM00914,", "panerai-luminor-base-8-giorni"))
+        assertEquals("Panerai Luminor Base 8 Giorni (PAM00914)", name("Panerai Luminor Base 8 Giorni (PAM00914)", "panerai-luminor-base-8-giorni")); assertEquals("내 시계 (선물", name("내 시계 (선물", "x"))
+    }
+
     @Test fun firstVersion() {
         val keys = page("tg-lang" to "de", "tg-dur" to "120", "tg-cal" to "-1.5", "tg-cur-watch" to "w2", "tg-remind" to "1", "tg-wearnote" to "0", "tg-wsper" to "365", "tg-share" to "1", "tg-device" to "d-1", "tg-tab" to "lib", "tg-share-q" to "[{}]")
         val s = Store(dir); assertTrue(s.takeOld(keys))

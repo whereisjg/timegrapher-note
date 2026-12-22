@@ -132,7 +132,7 @@ fun WatchPage(w: Watch, pane: Boolean = false) {
     Column(Modifier.fillMaxSize()) {
         if (pane) Row(Modifier.fillMaxWidth().padding(end = 8.dp, top = 8.dp), Arrangement.End) { IconBtn(Icon.Edit, tx("시계 편집")) { m.open(Page.Form(w.id)) } }
         else TopBar("", { m.back() }) { IconBtn(Icon.Edit, tx("시계 편집")) { m.open(Page.Form(w.id)) } }
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.weight(1f).fillMaxWidth().then(if (pane) Modifier else Modifier.fadeBelow(20.dp)).verticalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.widthIn(max = 620.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                     WatchPic(w, 148.dp, crown = w.photo.isEmpty()); Gap(14.dp)

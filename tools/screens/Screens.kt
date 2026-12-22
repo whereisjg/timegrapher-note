@@ -5,6 +5,8 @@ import app.tgnote.timegrapher.ui.AppModel
 import app.tgnote.timegrapher.ui.Page
 import app.tgnote.timegrapher.ui.Session
 import app.tgnote.timegrapher.ui.Tab
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -23,6 +25,12 @@ class Screens : OnPhone() {
     }
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun folded() = all("folded")
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w720dp-h830dp-xhdpi") fun unfolded() = all("unfolded")
+    @Test @Config(sdk = [35], qualifiers = "ko-rKR-w872dp-h658dp-land-xhdpi") fun wide() = all("wide")
+    /** a measured result on the unfolded phone, and its picture to share */
+    @Test @Config(sdk = [35], qualifiers = "ko-rKR-w872dp-h658dp-land-xhdpi") fun result() = open { _, m ->
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO); hear(watch(64)); nap = 10; ui { m.measure() }; until("a result") { m.session!!.phase == Session.Phase.DONE }; shot("result_1")
+        rule.onNodeWithText("결과 이미지").performClick(); settle(); shot("result_2_picture")
+    }
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w800dp-h360dp-land-xhdpi") fun side() = all("side_en")
     @Test @Config(sdk = [35], qualifiers = "de-rDE-w360dp-h740dp-night-xhdpi") fun dark() = all("dark_de")
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w412dp-h915dp-xhdpi", fontScale = 2f) fun large() = all("large")
