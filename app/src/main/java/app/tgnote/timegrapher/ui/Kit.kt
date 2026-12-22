@@ -269,16 +269,17 @@ fun Meter(part: Float, modifier: Modifier = Modifier, color: Color = Ui.c.brass,
 // ---- text entry ----
 @Composable
 fun Field(value: String, label: String, modifier: Modifier = Modifier, hint: String = "", lines: Int = 1, keys: KeyboardOptions = KeyboardOptions.Default, done: KeyboardActions = KeyboardActions.Default, error: String? = null, unit: String? = null, lead: ImageVector? = null, look: VisualTransformation = VisualTransformation.None, onChange: (String) -> Unit) =
-    Column(modifier) {
-        if (label.isNotEmpty()) T(label, Ui.t.label, Ui.c.muted, Modifier.padding(start = 4.dp, bottom = 6.dp))
-        BasicTextField(value, onChange, Modifier.fillMaxWidth().semantics { if (label.isNotEmpty()) set(androidx.compose.ui.semantics.SemanticsProperties.ContentDescription, listOf(label)) }, textStyle = Ui.t.body.copy(color = Ui.c.ink), singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else 8, cursorBrush = SolidColor(Ui.c.fill), keyboardOptions = keys, keyboardActions = done, visualTransformation = look) { inner ->
+    // the label and the error belong to the field itself, so a screen reader reads them with what was typed
+    BasicTextField(value, onChange, modifier.fillMaxWidth(), textStyle = Ui.t.body.copy(color = Ui.c.ink), singleLine = lines == 1, minLines = lines, maxLines = if (lines == 1) 1 else 8, cursorBrush = SolidColor(Ui.c.fill), keyboardOptions = keys, keyboardActions = done, visualTransformation = look) { inner ->
+        Column {
+            if (label.isNotEmpty()) T(label, Ui.t.label, Ui.c.muted, Modifier.padding(start = 4.dp, bottom = 6.dp))
             Row(Modifier.heightIn(min = 50.dp).clip(RoundedCornerShape(14.dp)).background(Ui.c.raised).border(1.dp, if (error != null) Ui.c.bad else Ui.c.line, RoundedCornerShape(14.dp)).padding(horizontal = 15.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (lead != null) { Ic(lead, size = 19.dp, color = Ui.c.faint); GapW(10.dp) }
                 Box(Modifier.weight(1f)) { if (value.isEmpty() && hint.isNotEmpty()) Fit(hint, Ui.t.body, Ui.c.faint, max = if (lines == 1) 1 else 4); inner() }
                 if (unit != null) { GapW(8.dp); T(unit, Ui.t.label, Ui.c.muted) }
             }
+            if (error != null) T(error, Ui.t.small, Ui.c.bad, Modifier.padding(start = 4.dp, top = 5.dp))
         }
-        if (error != null) T(error, Ui.t.small, Ui.c.bad, Modifier.padding(start = 4.dp, top = 5.dp))
     }
 
 /** looks like a text field, opens a chooser */

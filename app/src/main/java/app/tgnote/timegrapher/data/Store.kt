@@ -38,7 +38,7 @@ class Store(private val dir: File) {
     init {
         dir.mkdirs()
         watches = read(fWatches) { JSONArray(it).objects().mapNotNull(Watch::of).distinctBy { w -> w.id } } ?: emptyList()
-        log = read(fLog) { JSONArray(it).objects().mapNotNull(Rec::of).sortedBy { r -> r.ts } } ?: emptyList()
+        log = read(fLog) { JSONArray(it).objects().mapNotNull(Rec::of).distinctBy { r -> r.ts }.sortedBy { r -> r.ts } } ?: emptyList()
         wear = read(fWear) { JSONArray(it).objects().mapNotNull(Worn::of).distinct().sortedBy { w -> w.day } } ?: emptyList()
         settings = read(fSet) { Settings.of(JSONObject(it)) } ?: Settings()
     }
@@ -90,7 +90,8 @@ class Store(private val dir: File) {
 
     // ---- records ----
     fun recs(w: Watch): List<Rec> = log.filter { it.wid == w.id }
-    fun add(r: Rec) { log = (log + r).sortedBy { it.ts }; saveLog() }
+    /** the time stamp is the name of a record: adding one twice keeps one */
+    fun add(r: Rec) { log = (log.filter { it.ts != r.ts } + r).sortedBy { it.ts }; saveLog() }
     fun update(ts: Long, f: (Rec) -> Rec) { log = log.map { if (it.ts == ts) f(it) else it }; saveLog() }
     fun updateAll(f: (Rec) -> Rec) { log = log.map(f); saveLog() }
     fun delete(ts: Set<Long>) { log = log.filter { it.ts !in ts }; saveLog(); set { s -> s.copy(queue = s.queue.filter { it.ts !in ts }) } }   // a deleted record is not sent later either

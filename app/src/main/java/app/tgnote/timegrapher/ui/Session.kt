@@ -20,6 +20,7 @@ import app.tgnote.timegrapher.logic.Wav
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -33,7 +34,7 @@ fun rateSentence(rate: Double): String = abs(rate).let { a -> if (a < 0.05) tx("
 class Reading(val r: Tg.Result, cal: Double) {
     val rate = r.rate + cal
     /** too noisy to trust: neither shown as a value nor saved */
-    val usable = r.snr >= 6 && r.sdMs <= 2
+    val usable = r.snr >= 6 && r.sdMs <= 2 && listOfNotNull(rate, r.rateErr, r.amp, r.beatErr).all { it.isFinite() }
     /** still wide open: shown faintly, without the COSC / METAS comparison */
     val rough = r.rateErr > 1.5
 
@@ -96,7 +97,8 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
                 }
                 if (l.sec >= Live.needs(bph) && now >= next && calc?.isActive != true) calc = m.scope.launch {
                     val t = System.nanoTime()
-                    try { val r = measure { l.sound() to l.sr }; if (phase == Phase.RUN) reading = Reading(r, set.cal) } catch (e: Tg.Failure) { /* the next one may do */ }
+                    try { val r = measure { l.sound() to l.sr }; if (phase == Phase.RUN) reading = Reading(r, set.cal) }
+                    catch (e: CancellationException) { throw e } catch (e: Exception) { /* the next one may do */ } catch (e: OutOfMemoryError) { /* this one too */ }
                     val end = System.nanoTime(); next = end + 3 * (end - t)      // a quarter of the time at most, so slow phones stay cool
                 }
             }
@@ -112,7 +114,8 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
     }
     private suspend fun settle(run: suspend () -> Tg.Result) {
         try { val r = Reading(run(), set.cal); reading = r; if (r.usable) phase = Phase.DONE else fail(QUIET()) }
-        catch (e: Tg.Failure) { fail(if (e.why == Tg.Fail.SHORT) tx("녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.") else QUIET()) }
+        catch (e: CancellationException) { throw e }
+        catch (e: Exception) { fail(if ((e as? Tg.Failure)?.why == Tg.Fail.SHORT) tx("녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.") else QUIET()) }   // whatever went wrong, the advice is the same
         catch (e: OutOfMemoryError) { fail(tx("메모리가 부족해 계산하지 못했습니다. 측정 시간을 줄여 다시 재 주세요.")) }
     }
     private fun fail(why: String) { m.host.stopMic(); job?.cancel(); message = why; reading = null; phase = Phase.FAILED }
@@ -144,6 +147,8 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
         job?.cancel(); val t = saved ?: return
         m.store.log.find { it.ts == t }?.let(m.share::offer)
     }
+    /** there is something recorded that may be worth keeping, also after a failure */
+    val heard: Boolean get() = !fromFile && (live?.len ?: 0) > 5 * RATE
     /** the recording as a WAV file */
     fun writeWav(out: java.io.OutputStream) { val l = live ?: return; Wav.write(out, l.pcm(), l.sr) }
     val again: () -> Unit = { m.measure(watch, this.pos) }

@@ -1,6 +1,6 @@
 const L=require('./lib'),{isMainThread,parentPort}=require('worker_threads');
 const engs=(process.env.ENG||'old.html').split(',');
-if(!isMainThread){const TG=engs.map(L.load);parentPort.on('message',([i,o])=>{const s=L.sim(o);const out=TG.map(T=>{const t=Date.now();try{const r=T.measure(s.x,s.sr,{bph:o.auto?'auto':String(o.bph),la:o.la,method:'auto'});return{d:r.rate-s.truth,dn:r.rate-o.rate,g:r.fine?r.fine.g:0,e:r.rateErr,da:r.amp==null?null:r.amp-o.amp,db:r.beatErr==null?null:r.beatErr-Math.abs(o.be),snr:r.snr,nr:r.nr&&Math.max(...r.nr),bph:r.bph,mv:r.moved,shaky:r.snr<6||r.sdMs>2,ms:Date.now()-t}}catch(e){return{err:e.message}}});parentPort.postMessage([i,{o,out}])})}
+if(!isMainThread){const TG=engs.map(L.load);parentPort.on('message',async([i,o])=>{const s=L.sim(o),out=[];for(const T of TG){const t=Date.now();try{const r=await T.measure(s.x,s.sr,{bph:o.auto?'auto':o.bph,la:o.la});out.push({d:r.rate-s.truth,dn:r.rate-o.rate,g:r.fine?r.fine.g:0,e:r.rateErr,da:r.amp==null?null:r.amp-o.amp,db:r.beatErr==null?null:r.beatErr-Math.abs(o.be),snr:r.snr,nr:r.nr&&Math.max(...r.nr),bph:r.bph,mv:r.moved,shaky:r.snr<6||r.sdMs>2,ms:Date.now()-t})}catch(e){out.push({err:e.message})}}parentPort.postMessage([i,{o,out}])})}
 else{
  const n=+process.env.N||24,only=process.env.SET&&process.env.SET.split(',');
  const B=[14400,18000,19800,21600,25200,28800,36000];

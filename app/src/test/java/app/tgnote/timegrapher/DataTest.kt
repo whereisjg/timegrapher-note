@@ -92,6 +92,12 @@ class DataTest {
         assertTrue(s.flush()); assertFalse(s.failed); assertEquals(s.settings, Store(dir).settings)
     }
 
+    /** undo tapped twice, or a list that already holds a record twice: the screens name rows by the time stamp */
+    @Test fun oneRecordPerTimeStamp() {
+        val s = Store(dir); val r = Rec(10, null, "a", "다이얼 위", 1.0); s.add(r); s.add(r); s.add(r.copy(rate = 2.0)); assertEquals(listOf(2.0), s.log.map { it.rate }); s.flush()
+        val f = File(dir, "log.json"); assertTrue(f.exists()); val one = f.readText().trim().removePrefix("[").removeSuffix("]"); f.writeText("[$one,$one]"); assertEquals(1, Store(dir).log.size)
+    }
+
     @Test fun unreadableFileIsKept() {
         dir.mkdirs(); File(dir, "log.json").writeText("[{\"ts\":"); val s = Store(dir)
         assertTrue(s.log.isEmpty()); assertTrue(File(dir, "log.json.bad").exists())

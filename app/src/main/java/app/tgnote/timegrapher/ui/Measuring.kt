@@ -137,7 +137,7 @@ private fun Failed(s: Session) = Column(Modifier.widthIn(max = 460.dp).fillMaxWi
     Gap(8.dp); Dial(s.watch?.dial ?: "ivory", 112.dp); Gap(22.dp); Banner(Tone.WARN, s.message); Gap(20.dp)
     if (!s.fromFile) { Card { T(tx("이렇게 해 보세요"), Ui.t.title); Gap(12.dp); Tips(short = true) }; Gap(22.dp) }
     if (s.fromFile) Primary(tx("다른 파일 고르기"), Modifier.fillMaxWidth(), Icon.Wave) { m.measureFile() } else Primary(tx("다시 측정"), Modifier.fillMaxWidth(), Icon.Again, onClick = s.again)
-    Gap(8.dp); TextBtn(tx("닫기"), color = Ui.c.muted) { m.leaveSession() }
+    Gap(8.dp); Buttons { if (s.heard) TextBtn(tx("녹음 파일"), icon = Icon.Save) { m.saveWav(s) }; TextBtn(tx("닫기"), color = Ui.c.muted) { m.leaveSession() } }
 }
 
 // ---- the numbers ----

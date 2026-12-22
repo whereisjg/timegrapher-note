@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -102,7 +103,7 @@ private fun Swipe(onDelete: () -> Unit, content: @Composable () -> Unit) {
 /** one record: all its values, a wrong position corrected, or deleted */
 @Composable
 fun RecordSheet(ts: Long, onClose: () -> Unit) {
-    val m = LocalApp.current; val r = m.store.log.find { it.ts == ts }; if (r == null) { onClose(); return }
+    val m = LocalApp.current; val r = m.store.log.find { it.ts == ts }; if (r == null) { LaunchedEffect(Unit) { onClose() }; return }
     val w = m.store.watch(r.wid); val d = Day.of(r.ts); var image by remember { mutableStateOf(false) }
     if (image) { ReportSheet(r, w) { image = false }; return }
     Sheet(null, onClose) {

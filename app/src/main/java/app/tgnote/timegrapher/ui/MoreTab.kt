@@ -60,7 +60,7 @@ fun MoreTab() {
         Column(Modifier.padding(horizontal = SIDE)) {
             if (m.moving != null) { NotMoved(); Gap(12.dp) }
             ProCard(); Gap(6.dp)
-            Heading(tx("알림"))
+            Heading(tx("알림")); Muted()
             Rows(Modifier,
                 { SwitchRow(tx("오버홀 시기에 알림 받기"), tx("날짜를 넣은 시계는 권장 시기 6개월 전과 그날 오전 10시에 알려 드립니다."), Icon.Bell, s.remind) { m.remind(it) } },
                 { WearNoteRow(card = false) },
@@ -88,6 +88,10 @@ fun MoreTab() {
 /** the column of a page: scrolls, and stays readable on wide screens */
 @Composable
 fun Scroll(content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) { Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(bottom = 30.dp), content = content) }
+
+/** an alarm is on, but the phone holds back this app's notifications */
+@Composable
+fun Muted() { val m = LocalApp.current; if (m.muted) { Banner(Tone.WARN, tx("알림이 꺼져 있습니다."), action = tx("설정 열기")) { m.host.openSettings(true) }; Gap(10.dp) } }
 
 @Composable
 private fun ProCard() {

@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +63,7 @@ import app.tgnote.timegrapher.data.Watch
 import app.tgnote.timegrapher.logic.SNR_MIN
 import app.tgnote.timegrapher.logic.headline
 import kotlin.math.abs
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 @Composable
@@ -134,7 +136,8 @@ private fun Chooser(dial: Dp) {
     val at = ws.indexOfFirst { it.id == m.watch?.id }.coerceAtLeast(0); val choose = tx("시계 고르기")
     val pager = rememberPagerState(at) { ws.size }
     LaunchedEffect(at, ws.size) { if (pager.currentPage != at && !pager.isScrollInProgress) pager.animateScrollToPage(at) }
-    LaunchedEffect(pager.settledPage) { m.watches.getOrNull(pager.settledPage)?.let { if (it.id != m.watch?.id) { m.choose(it); tap() } } }
+    // only what happens from here on: coming back to this screen the pager starts where it was, while another watch may have been measured
+    LaunchedEffect(pager) { snapshotFlow { pager.settledPage }.drop(1).collect { p -> m.watches.getOrNull(p)?.let { if (it.id != m.watch?.id) { m.choose(it); tap() } } } }
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             val page = dial + 26.dp

@@ -112,16 +112,15 @@ fun Modifier.fadeBelow(h: Dp = 14.dp): Modifier = graphicsLayer(compositingStrat
     drawContent(); val y = size.height - h.toPx(); drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), y, size.height), Offset(0f, y), Size(size.width, h.toPx()), blendMode = BlendMode.DstIn)
 }
 
-/** the page: paper colour with a fine grain */
+/** the page: paper colour with a fine grain, drawn once */
 @Composable
-fun Modifier.paper(): Modifier {
-    val c = Ui.c
-    val grain = remember(c.dark) {
-        val n = 180; val img = ImageBitmap(n, n); val g = Canvas(img); val r = Random(4)
-        for (k in 0 until 6) g.drawRawPoints(PointMode.Points, FloatArray(5200) { r.nextFloat() * n }, Paint().apply {
-            color = (if (c.dark) Color(0xFFE6D9B3) else if (k % 3 == 2) Color.White else Color(0xFF5A4829)).copy(alpha = if (c.dark) 0.022f + 0.006f * k else if (k % 3 == 2) 0.16f else 0.03f + 0.008f * k); strokeWidth = 1f
-        })
-        ShaderBrush(ImageShader(img, TileMode.Repeated, TileMode.Repeated))
-    }
-    return background(c.bg).background(grain)
+fun Modifier.paper(): Modifier { val c = Ui.c; return background(c.bg).background(if (c.dark) darkGrain else lightGrain) }
+private val lightGrain by lazy { grain(false) }
+private val darkGrain by lazy { grain(true) }
+private fun grain(dark: Boolean): ShaderBrush {
+    val n = 180; val img = ImageBitmap(n, n); val g = Canvas(img); val r = Random(4)
+    for (k in 0 until 6) g.drawRawPoints(PointMode.Points, FloatArray(5200) { r.nextFloat() * n }, Paint().apply {
+        color = (if (dark) Color(0xFFE6D9B3) else if (k % 3 == 2) Color.White else Color(0xFF5A4829)).copy(alpha = if (dark) 0.022f + 0.006f * k else if (k % 3 == 2) 0.16f else 0.03f + 0.008f * k); strokeWidth = 1f
+    })
+    return ShaderBrush(ImageShader(img, TileMode.Repeated, TileMode.Repeated))
 }

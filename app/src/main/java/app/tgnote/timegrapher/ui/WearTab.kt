@@ -144,7 +144,7 @@ private fun Idle() {
 fun WearNoteRow(card: Boolean = true) {
     val m = LocalApp.current
     val row: @Composable () -> Unit = { SwitchRow(tx("점심(12~1시)에 오늘 찬 시계 묻기"), tx("알림에 붙은 시계 버튼을 누르면 앱을 열지 않아도 기록됩니다. 이미 기록한 날은 묻지 않습니다."), Icon.Bell, m.store.settings.wearNote) { m.wearNote(it) } }
-    if (card) Card(pad = PaddingValues(0.dp)) { row() } else row()
+    if (card) { if (m.store.settings.wearNote) Muted(); Card(pad = PaddingValues(0.dp)) { row() } } else row()
 }
 
 // ---- statistics ----

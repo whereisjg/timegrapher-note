@@ -45,13 +45,13 @@ interface Host {
     fun pickSound(picked: (read: () -> Sound?) -> Unit)
     fun pickText(done: (String?) -> Unit)
     fun save(name: String, mime: String, write: (OutputStream) -> Unit, done: (Boolean) -> Unit)
-    fun sharePng(name: String, png: ByteArray)
+    fun sharePng(name: String, img: ImageBitmap)
     fun encode(img: ImageBitmap, png: Boolean): ByteArray
     fun open(url: String)
     /** a text file of the app itself */
     fun text(asset: String): String
-    /** this app's page in the phone's settings */
-    fun openSettings()
+    /** this app's page in the phone's settings, or the one for its notifications */
+    fun openSettings(notifications: Boolean = false)
     fun buy(plan: String)
     fun manage()
     /** everything in the browser storage of the app's first (HTML) version, null = could not be read */
@@ -143,12 +143,12 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
 
     fun saveWav(s: Session) = host.save("watchnote_${stamp()}${s.watch?.let { "_" + it.name.replace(Regex("[\\\\/:*?\"<>|\\s]+"), "-") } ?: ""}.wav", "audio/wav", s::writeWav) { ok -> say(tx(if (ok) "녹음 파일을 저장했습니다." else "녹음 파일을 저장하지 못했습니다.")) }
     private fun stamp(t: Long = clock()) = java.text.SimpleDateFormat("yyyyMMdd_HHmm", java.util.Locale.US).format(java.util.Date(t))
-    fun saveImage(img: ImageBitmap, ts: Long) { val b = host.encode(img, true); host.save("watchnote_report_${stamp(ts)}.png", "image/png", { it.write(b) }) { ok -> say(tx(if (ok) "결과 이미지를 저장했습니다." else "이미지를 저장하지 못했습니다.")) } }
-    fun shareImage(img: ImageBitmap, ts: Long) = host.sharePng("watchnote_report_${stamp(ts)}.png", host.encode(img, true))
+    fun saveImage(img: ImageBitmap, ts: Long) = host.save("watchnote_report_${stamp(ts)}.png", "image/png", { it.write(host.encode(img, true)) }) { ok -> say(tx(if (ok) "결과 이미지를 저장했습니다." else "이미지를 저장하지 못했습니다.")) }
+    fun shareImage(img: ImageBitmap, ts: Long) = host.sharePng("watchnote_report_${stamp(ts)}.png", img)
 
     // ---- wear, records, watches ----
     fun toggleWear(d: Day, w: Watch) { store.toggleWear(d, w.id); syncWear() }
-    fun delete(r: Rec) { store.delete(setOf(r.ts)); say(tx("기록 1개를 지웠습니다."), tx("되돌리기")) { store.add(r) } }
+    fun delete(r: Rec) { store.delete(setOf(r.ts)); say(tx("기록 1개를 지웠습니다."), tx("되돌리기")) { store.add(r); share.offer(r) } }
     fun save(w: Watch) { val new = store.watch(w.id) == null; store.put(w); if (new) choose(w); syncAlarms() }
     fun remove(w: Watch) {
         val at = store.watches.indexOfFirst { it.id == w.id }; store.remove(w.id); pages.removeAll { it == Page.OfWatch(w.id) || it == Page.Form(w.id) }; if (logOf == w.id) logOf = null; syncAlarms()
@@ -162,16 +162,19 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
 
     // ---- alarms ----
     /** turns an alarm on only when the phone lets this app notify */
-    private fun allowed(then: () -> Unit) = host.askNotifications { ok -> if (ok) then() else say(tx("알림이 꺼져 있습니다."), tx("설정 열기")) { host.openSettings() } }
+    private fun allowed(then: () -> Unit) = host.askNotifications { ok -> if (ok) then() else say(tx("알림이 꺼져 있습니다."), tx("설정 열기")) { host.openSettings(true) } }
     fun remind(on: Boolean) { if (on) allowed { store.set { it.copy(remind = true) }; syncAlarms() } else { store.set { it.copy(remind = false) }; syncAlarms() } }
     fun wearNote(on: Boolean) { if (on) allowed { store.set { it.copy(wearNote = true) }; syncWear() } else { store.set { it.copy(wearNote = false) }; syncWear() } }
     fun testAlarm() = allowed { host.testNotification(tx("워치노트"), tx("이렇게 알림이 옵니다. 알림이 잘 오는지 확인하는 시험 알림입니다.")) }
     fun syncAlarms() { host.setReminders(if (store.settings.remind) Alerts.overhaul(watches, clock()) else "[]"); syncWear() }
-    private fun syncWear() = host.setWearPlan(Alerts.wear(watches, store.wear, store.settings.wearNote, today))
+    private fun syncWear() { host.setWearPlan(Alerts.wear(watches, store.wear, store.settings.wearNote, today)); look() }
+    /** an alarm is on, but the phone holds back this app's notifications */
+    var muted by mutableStateOf(false); private set
+    private fun look() { muted = (store.settings.remind || store.settings.wearNote) && !host.notifications }
 
     /** the app came to the front: another day perhaps, and watches picked from the notification */
     fun tick() {
-        val d = Day.of(clock()); val new = d != today; today = d
+        val d = Day.of(clock()); val new = d != today; today = d; look()
         if (moving != null) return      // the watches the notes belong to are not here yet
         val picked = try { JSONArray(host.takeWear()).objects().mapNotNull(Worn::of) } catch (e: Exception) { emptyList() }
         if (picked.isNotEmpty()) store.addWear(picked)

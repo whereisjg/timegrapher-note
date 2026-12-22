@@ -14,8 +14,8 @@ import kotlin.math.sqrt
 
 /**
  * Timegrapher engine: turns a mono recording into rate, amplitude and beat error. Pure calculation, no Android.
- * Moved 1:1 from the JavaScript engine of the old WebView app (tools/bench/engine.html), same order of operations,
- * so both give the same numbers: tools/bench/parity.sh compares them. Change one, change the other or retire it.
+ * Moved 1:1 from the JavaScript engine of the app before version 2.0, same order of operations and the same numbers.
+ * After a change compare the engine before and after with tools/bench (how: top of lib.js).
  */
 object Tg {
     class Point(val t: Double, val odd: Int, val y: Double)

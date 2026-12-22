@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -13,7 +14,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,12 +47,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -87,10 +90,14 @@ fun App(m: AppModel, back: @Composable (Boolean, () -> Unit) -> Unit = { _, _ ->
         }
         val top = m.pages.lastOrNull()
         AnimatedContent(top to m.pages.size, Modifier.fillMaxSize(), transitionSpec = { turn(initialState, targetState) }, contentKey = { it.first }) { (p, _) ->
-            if (p != null) Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = {}).paper().windowInsetsPadding(WindowInsets.safeDrawing)) {
+            if (p != null) Box(Modifier.fillMaxSize().pane(name(p)).paper().windowInsetsPadding(WindowInsets.safeDrawing)) {
                 keep.SaveableStateProvider(p.toString()) { Show(p, wide) }
+                // while pages change places they take no taps: the second of two quick ones would press something not seen yet, or go back a step too far
+                if (p != m.pages.lastOrNull() || transition.currentState != EnterExitState.Visible) Box(Modifier.matchParentSize().pointerInput(Unit) {})
             }
         }
+        // a closed page starts from the top next time; one that only lies under another keeps its place
+        val seen = remember { mutableSetOf<Page>() }; LaunchedEffect(m.pages.toList()) { seen.filter { it !in m.pages }.forEach { keep.removeState(it.toString()); seen -= it }; seen += m.pages }
         val mv = m.moving; if (mv == AppModel.Moving.RUNS || mv == AppModel.Moving.FAILED) Moving(m, mv)
         val full = tx("저장하지 못했습니다. 휴대폰의 저장 공간을 확인해 주세요."); LaunchedEffect(m.store.failed) { if (m.store.failed) m.say(full) }
         Toast(m, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (rail || top != null) 14.dp else 78.dp))
@@ -99,7 +106,7 @@ fun App(m: AppModel, back: @Composable (Boolean, () -> Unit) -> Unit = { _, _ ->
 
 /** the first start after the update: the records of the old version are brought over before anything else is done */
 @Composable
-private fun Moving(m: AppModel, now: AppModel.Moving) = Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClick = {}).paper().windowInsetsPadding(WindowInsets.safeDrawing).padding(30.dp), Alignment.Center) {
+private fun Moving(m: AppModel, now: AppModel.Moving) = Box(Modifier.fillMaxSize().pane(tx("워치노트")).paper().windowInsetsPadding(WindowInsets.safeDrawing).padding(30.dp), Alignment.Center) {
     Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Dial("ivory", 120.dp); Gap(24.dp)
         if (now == AppModel.Moving.RUNS) { T(tx("기록을 옮기고 있습니다"), Ui.t.name, align = TextAlign.Center); Gap(8.dp); T(tx("새로 만든 화면으로 시계와 측정 기록을 가져옵니다. 잠시만 기다려 주세요."), Ui.t.body, Ui.c.muted, align = TextAlign.Center) }
@@ -119,6 +126,14 @@ private fun turn(from: Pair<Page?, Int>, to: Pair<Page?, Int>): ContentTransform
     val on = to.second >= from.second; val p = if (on) to.first else from.first; val t = tween<androidx.compose.ui.unit.IntOffset>(260); val f = tween<Float>(200)
     return if (p == Page.Measuring || p == Page.Pro) (slideInVertically(t) { if (on) it / 5 else 0 } + fadeIn(f)) togetherWith (slideOutVertically(t) { if (on) 0 else it / 5 } + fadeOut(f))
     else (slideInHorizontally(t) { if (on) it / 4 else -it / 8 } + fadeIn(f)) togetherWith (slideOutHorizontally(t) { if (on) -it / 8 else it / 4 } + fadeOut(f))
+}
+
+/** covers what lies below, for fingers and for a screen reader, which says the name when it opens */
+private fun Modifier.pane(name: String) = semantics { paneTitle = name; isTraversalGroup = true }.pointerInput(Unit) {}
+@Composable
+private fun name(p: Page): String = when (p) {
+    Page.Measuring -> tx("측정"); is Page.OfWatch -> LocalApp.current.store.watch(p.id)?.name ?: ""; is Page.Form -> tx(if (p.id == null) "새 시계" else "시계 편집")
+    Page.Pro -> tx("워치노트 프로"); Page.Stats -> tx("같은 시계들과 비교하기"); Page.Help -> tx("잘 재는 법"); Page.About -> tx("앱 정보")
 }
 
 @Composable
@@ -161,7 +176,7 @@ private fun Toast(m: AppModel, modifier: Modifier) {
         val x = last ?: return@AnimatedVisibility
         Row(Modifier.padding(horizontal = SIDE).widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Ui.c.ink).heightIn(min = 50.dp).padding(start = 18.dp, end = if (x.action != null) 6.dp else 18.dp, top = 4.dp, bottom = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically) {
             T(x.text, Ui.t.small, Ui.c.bg, Modifier.weight(1f).padding(vertical = 8.dp))
-            if (x.action != null) TextBtn(x.action, color = if (Ui.c.dark) Color(0xFF76602F) else Color(0xFFCDB580)) { m.snack = null; x.run() }
+            if (x.action != null) TextBtn(x.action, color = if (Ui.c.dark) Color(0xFF76602F) else Color(0xFFCDB580)) { if (m.snack === x) { m.snack = null; x.run() } }
         }
     }
 }

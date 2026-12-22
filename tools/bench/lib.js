@@ -1,13 +1,23 @@
 const fs=require('fs');
-// engine benchmark: ENG=old.html,new.html node synth.js  (made-up watches with a known answer; SET=clean20,noisy N=20 SEED=1)
-//                   WAV=folder ENG=old.html,new.html node speed.js  (real recordings played a known amount faster)
+// engine benchmark. ENG = engines to compare, side by side: jars made by engine.sh, or pages of the app before version 2.0 (git show cea6726:app/src/main/assets/index.html > old.html)
+//   ./engine.sh /tmp/new.jar && ./engine.sh /tmp/before.jar HEAD
+//   ENG=/tmp/before.jar,/tmp/new.jar node synth.js              made-up watches with a known answer (SET=clean20,noisy N=20 SEED=1)
+//   ENG=/tmp/before.jar,/tmp/new.jar WAV=folder node speed.js   real recordings played a known amount faster
+//   ENG=old.html,/tmp/new.jar [WAV=folder] node parity.js       every value of every result, for changes that must not change any
 const U=(process.env.WAV||'.')+'/';
-exports.load=p=>{const h=fs.readFileSync(p,'utf8');const a=h.indexOf('const TG = (() => {'),b=h.indexOf('})();',a)+5;
- return new Function('TX',h.slice(a,b)+';return TG;')((s,...v)=>s.raw.join('#'))};
+const NAMES=exports.NAMES='bph rate rateErr amp liftMs beatErr snr sdMs cutSec shift moved used segments mode points trace start drop pre area'.split(' ');
+const page=p=>{const h=fs.readFileSync(p,'utf8');const a=h.indexOf('const TG = (() => {'),b=h.indexOf('})();',a)+5,TG=new Function('TX',h.slice(a,b)+';return TG;')((s,...v)=>s.raw.join('#'));
+ return(x,sr,o)=>{let r;try{r=TG.measure(x,sr,{bph:String(o.bph),la:o.la,method:o.clear?'tick':'auto'})}catch(e){throw Error(e.weak?'WEAK':/짧/.test(e.message)?'SHORT':'NO_TICKS')}
+  const q=r.shape;return{...r,moved:!!r.moved,points:r.trace.length,trace:r.trace.reduce((a,v)=>a+v.y,0),start:q&&q.start,drop:q&&q.drop,pre:q&&q.pre,area:q&&q.sm.reduce((a,v)=>a+v,0)}}};
+const jar=p=>{const env={...process.env};delete env.JAVA_TOOL_OPTIONS;const c=require('child_process').spawn('java',['-Xmx1500m','-XX:+UseSerialGC','-cp',p+':'+env.HOME+'/.cache/watchnote-bench/kotlin-stdlib-2.1.21.jar','EngineServerKt'],{env,stdio:['pipe','pipe','inherit']});
+ let b='';const q=[];c.stdout.on('data',d=>{b+=d;let i;while((i=b.indexOf('\n'))>=0){q.shift()(b.slice(0,i));b=b.slice(i+1)}});
+ return(x,sr,o)=>new Promise((ok,no)=>{q.push(l=>{const v=l.split(' ');if(v[0]==='ERR')return no(Error(v[1]));ok(Object.fromEntries(NAMES.map((n,i)=>[n,v[i]==='null'?null:n==='mode'?v[i]:n==='moved'?v[i]==='true':+v[i]])))});
+  const h=Buffer.alloc(40);[x.length,sr,o.bph==='auto'?0:+o.bph,o.la,o.clear?1:0].forEach((v,i)=>h.writeDoubleLE(v,i*8));c.stdin.write(h);c.stdin.write(Buffer.from(x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength)))})};
+exports.load=p=>{const f=(/\.jar$/.test(p)?jar:page)(p);return{measure:async(...a)=>f(...a)}};
 exports.wav=p=>{const b=fs.readFileSync(p);let o=12,sr,ch,d;while(o<b.length){const id=b.toString('ascii',o,o+4),n=b.readUInt32LE(o+4);if(id=='fmt '){ch=b.readUInt16LE(o+10);sr=b.readUInt32LE(o+12)}if(id=='data'){d=b.subarray(o+8,o+8+n);break}o+=8+n+(n&1)}
  const N=Math.floor(d.length/2/ch),x=new Float32Array(N);for(let i=0;i<N;i++)x[i]=d.readInt16LE(i*2*ch)/32768;return{x,sr}};
 exports.files=()=>fs.readdirSync(U).filter(f=>/\.wav$/i.test(f)).sort((a,b)=>a.slice(9)<b.slice(9)?-1:1).map(f=>{const n=f.replace(/^.*?watchnote_/,'');
- const m=/Panerai/.test(n)?['PAM914',21600,52]:/Seamaster/.test(n)?['Seamaster',25200,38]:/Citizen/.test(n)?['Citizen',21600,52]:/Speedmaster/.test(n)?['Speedmaster',21600,38]:/-40\.wav/.test(n)?['Stowa',28800,50]:['Tudor',28800,52];
+ const m=/Panerai/.test(n)?['PAM914',21600,52]:/Seamaster/.test(n)?['Seamaster',25200,38]:/Citizen/.test(n)?['Citizen',21600,52]:/Speedmaster/.test(n)?['Speedmaster',21600,36]:/-40\.wav/.test(n)?['Stowa',28800,50]:['Tudor',28800,52];
  return{p:U+f,id:m[0]+' '+n.slice(4,13),bph:m[1],la:m[2]}});
 // rng
 const R=exports.R=seed=>{let s=(seed*2654435761)>>>0||1;const u=()=>{s^=s<<13;s>>>=0;s^=s>>>17;s^=s<<5;s>>>=0;return s/4294967296};for(let i=0;i<10;i++)u();return{u,g:()=>Math.sqrt(-2*Math.log(u()+1e-300))*Math.cos(2*Math.PI*u()),r:(a,b)=>a+(b-a)*u()}};

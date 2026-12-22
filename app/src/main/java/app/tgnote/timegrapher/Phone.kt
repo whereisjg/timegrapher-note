@@ -71,7 +71,10 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
     private fun has(p: String) = app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     private fun show(i: Intent): Boolean = try { act?.startActivity(i); act != null } catch (e: Exception) { false }
     override fun open(url: String) { show(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-    override fun openSettings() { show(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null))) }
+    override fun openSettings(notifications: Boolean) {
+        if (notifications && Build.VERSION.SDK_INT >= 26 && show(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName))) return
+        show(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
+    }
 
     // ---- permissions ----
     private var answer: ((Boolean) -> Unit)? = null
@@ -124,9 +127,9 @@ class Phone(private val app: Application, private val scope: CoroutineScope) : H
         work({ app.contentResolver.openOutputStream(uri, "wt")!!.use { o -> o.buffered().also(w).flush() }; true }) { done(it == true) }
     }
 
-    override fun sharePng(name: String, png: ByteArray) = work({
+    override fun sharePng(name: String, img: ImageBitmap) = work({
         val dir = File(app.cacheDir, "shared").apply { deleteRecursively(); mkdirs() }
-        FileProvider.getUriForFile(app, app.packageName + ".files", File(dir, name).apply { writeBytes(png) })
+        FileProvider.getUriForFile(app, app.packageName + ".files", File(dir, name).apply { writeBytes(encode(img, true)) })
     }) { u ->
         val i = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { if (u != null) clipData = android.content.ClipData.newRawUri(null, u) }
         if (u == null || !show(Intent.createChooser(i, null))) model?.say(tx("공유하지 못했습니다. '저장'으로 이미지를 저장한 뒤 보내 주세요."))
