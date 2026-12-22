@@ -240,7 +240,8 @@ public class MainActivity extends Activity {
                     try { DocumentsContract.deleteDocument(getContentResolver(), uri); } catch (Exception e) { }
                     state = "fail";
                 } else {
-                    try (OutputStream o = getContentResolver().openOutputStream(uri)) {
+                    // "wt": saving over an existing file must cut it first, or the old tail stays behind and breaks a backup
+                    try (OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
                         o.write(pendingFile);
                         state = "ok";
                     } catch (Exception e) {
