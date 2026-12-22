@@ -38,6 +38,22 @@ object Catalog {
     fun movement(value: String): Movement? = movements.find { it.value == value }
     fun model(id: String): CatModel? = if (id.isEmpty()) null else models.find { it.id == id }
 
+    /** models whose brand and name hold every word that was typed */
+    fun find(text: String): List<CatModel> {
+        val q = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT).split(Regex("[\\s-]+")).filter { it.isNotEmpty() }
+        return if (q.isEmpty()) models else models.filter { m -> val s = (m.full + " " + (ALIAS[m.brand] ?: "")).lowercase(java.util.Locale.ROOT).replace("-", ""); q.all { it in s } }
+    }
+    /** brand names as they are typed in Korean, Japanese and Chinese */
+    private val ALIAS = mapOf(
+        "Hamilton" to "해밀턴 해밀톤 ハミルトン 汉米尔顿", "Tudor" to "튜더 튜도르 チューダー チュードル 帝舵", "Rolex" to "롤렉스 로렉스 ロレックス 劳力士", "Omega" to "오메가 オメガ 欧米茄",
+        "Seiko" to "세이코 セイコー 精工", "Grand Seiko" to "그랜드 그랜드세이코 グランドセイコー 冠蓝狮", "Orient" to "오리엔트 オリエント 东方双狮", "Citizen" to "시티즌 シチズン 西铁城", "Tissot" to "티쏘 티소 ティソ 天梭",
+        "Longines" to "론진 ロンジン 浪琴", "Nomos" to "노모스 ノモス 诺莫斯", "Zenith" to "제니스 ゼニス 真力时", "Breitling" to "브라이틀링 ブライトリング 百年灵", "Cartier" to "까르띠에 카르티에 カルティエ 卡地亚",
+        "Sinn" to "진 ジン 辛恩", "Baltic" to "발틱 バルチック", "Vostok" to "보스톡 ボストーク 沃斯托克", "Sea-Gull" to "시걸 씨걸 シーガル 海鸥", "Ball" to "볼 ボール 波尔", "Bulova" to "부로바 ブローバ 宝路华",
+        "Certina" to "써티나 서티나 サーチナ 雪铁纳", "Christopher Ward" to "크리스토퍼워드 크리스토퍼 워드 クリストファーウォード", "Doxa" to "독사 ドクサ 时度", "Frederique Constant" to "프레드릭콘스탄트 프레드릭 콘스탄트 フレデリックコンスタント 康斯登",
+        "Invicta" to "인빅타 インビクタ 英威塔", "IWC" to "아이더블유씨 万国", "Junghans" to "융한스 ユンハンス 荣汉斯", "Laco" to "라코 ラコ 朗坤", "Mido" to "미도 ミドー 美度", "Montblanc" to "몽블랑 モンブラン 万宝龙", "Oris" to "오리스 オリス 豪利时",
+        "Panerai" to "파네라이 パネライ 沛纳海", "Rado" to "라도 ラドー 雷达", "Raymond Weil" to "레이몬드웨일 레이몬드 웨일 レイモンドウェイル 蕾蒙威", "Squale" to "스콸레 스쿠알레 スクワーレ", "Steinhart" to "스타인하트 슈타인하트 シュタインハルト",
+        "Stowa" to "스토바 ストーヴァ 诗多娃", "TAG Heuer" to "태그호이어 태그 호이어 タグホイヤー 泰格豪雅")
+
     /** Comparison key of a typed model name: its Latin letters and digits when there are enough, otherwise a hash of the text. */
     fun customKey(text: String): String {
         val t = Normalizer.normalize(text, Normalizer.Form.NFKC).lowercase(java.util.Locale.ROOT)
