@@ -74,6 +74,8 @@ data class Watch(
             w.mov == "om3861|21600|38" -> w.copy(mov = "om3861|21600|36", la = if (w.la == 38.0) 36.0 else w.la)
             // listed with 21,600 up to version 13: only the H-50, built on it, beats that slowly
             w.mov == "eta2801|21600|50" -> if ("hamilton" in (w.brand + w.modelText + w.name).lowercase() || "해밀턴" in w.name) w.copy(mov = "h50|21600|") else w.copy(mov = "eta2801|28800|50", bph = if (w.bph == 21600) null else w.bph)
+            // the OP X and OP XI of the PAM 111 / 112 are made from the faster 6497-2
+            w.model == "panerai-luminor-marina-6497" && w.mov == "unitas6497|18000|" -> w.copy(mov = "eta64972|21600|", bph = if (w.bph == 18000) null else w.bph)
             w.model == "rolex-daytona-4130" && w.mov == "r3235|28800|" -> w.copy(mov = "r4130|28800|")
             else -> w
         }

@@ -121,6 +121,8 @@ class DataTest {
         // the ETA 2801 was listed with the wrong beat rate; the Hamilton H-50 filed under it really beats 21,600
         fun fixed(name: String, brand: String) = Watch.fixMovement(Watch(id = "a", name = name, brand = brand, mov = "eta2801|21600|50", bph = 21600))
         assertEquals("eta2801|28800|50", fixed("막스빌", "Junghans").mov); assertNull(fixed("막스빌", "Junghans").bph); assertEquals("h50|21600|", fixed("카키", "Hamilton").mov); assertEquals(21600, fixed("카키", "Hamilton").bph)
+        Watch.fixMovement(Watch(id = "a", name = "파네라이", brand = "Panerai", model = "panerai-luminor-marina-6497", mov = "unitas6497|18000|", bph = 18000)).let { assertEquals("eta64972|21600|", it.mov); assertNull(it.bph); assertNotNull(Catalog.movement(it.mov)) }
+        for ((q, n) in listOf("루이비통 땅부르" to "Tambour", "롤렉스 랜드드웰러" to "Land-Dweller", "梅花" to "Titoni", "union glashutte" to "Noramis", "프랭크 뮬러" to "Vanguard")) assertTrue(q, Catalog.find(q).any { n in it.full })
         assertFalse(Catalog.labelOk("me@home")); assertFalse(Catalog.labelOk("전화 01012345678")); assertTrue(Catalog.labelOk("Seiko 5 (SNK809)"))
     }
     private fun customHash(t: String): String { var h = 2166136261L; for (c in t) h = ((h xor c.code.toLong()) * 16777619L) and 0xffffffffL; return h.toString(36) }
