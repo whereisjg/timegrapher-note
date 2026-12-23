@@ -119,9 +119,11 @@ class LogicTest {
     @Test fun recordOfAnotherWatch() = runBlocking {
         val r = Rec(1, "a", "가", "다이얼 위", 3.0, amp = 300.0, be = 0.1, bph = 21600, snr = 400, la = 50.0); val b = Watch("b", "나", la = 52.0, mov = "h50|21600|52"); val n = r.of(b)
         assertEquals(listOf("b", "나", 52.0, 0.1), listOf(n.wid, n.watch, n.la, n.be)); assertEquals(312.0, n.amp!!, 1e-9); assertNull(r.of(b.copy(la = 38.0)).amp); assertNull(r.copy(amp = 365.0).of(b).amp); assertEquals(300.0, r.copy(la = null).of(b).amp!!, 0.0)
+        assertEquals(312.0, r.copy(la = null).of(b, 50.0).amp!!, 1e-9); r.copy(la = null).of(b, 36.0).let { assertNull(it.amp); assertNull(it.be) }   // saved before version 13
         val s = Store(File(System.getProperty("java.io.tmpdir"), "wn-move-${System.nanoTime()}")); val sent = ArrayList<String>(); var on = false
         val sh = Share(s, CoroutineScope(Dispatchers.Default)) { _, body -> if (!on) throw java.io.IOException(); synchronized(sent) { sent += body }; "true" }
         s.put(Watch("a", "가", mov = "mt54|28800|")); s.put(b); s.set { it.copy(share = true) }; s.add(r); sh.offer(r); delay(100); s.update(1) { it.of(b) }; on = true; sh.again(s.log[0]); delay(200)
         assertEquals(1, sent.size); assertEquals("h50", JSONObject(sent[0]).getString("p_movement")); assertTrue(s.log[0].shared)
+        s.add(r.copy(ts = 2)); sh.offer(s.log[1]); delay(100); assertEquals(1, sent.size); assertTrue(s.settings.queue.isEmpty())   // 21,600 is no reading of a 28,800 movement
     }
 }

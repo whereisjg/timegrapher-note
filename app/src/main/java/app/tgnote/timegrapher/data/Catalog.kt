@@ -19,6 +19,9 @@ class Movement(val value: String, private val label: String) {
 
 class CatModel(val brand: String, val id: String, val name: String, val movs: List<Movement>) {
     val full: String get() = "$brand $name"
+    /** what holds whichever of its movements is inside, null = they differ; Co-Axials (40° or less) are close enough to share the first one's lift angle */
+    val bph: Int? get() = movs.map { it.bph }.distinct().singleOrNull()
+    val la: Double? get() = movs.map { it.la ?: LA_USUAL }.let { l -> if (l.isNotEmpty() && l.all { it <= 40 }) l[0] else l.distinct().singleOrNull() }
     internal val brandWords by lazy { (searchable(brand) + " " + (BRANDS[brand] ?: "")).lowercase(Locale.ROOT).split(' ').filter { it.isNotEmpty() } }
     internal val search by lazy { (searchable(full).replace(" ", "") + " " + searchable(full) + " " + brandWords.joinToString(" ") + " " + SERIES.filterKeys { it in name }.values.joinToString(" ")).lowercase(Locale.ROOT) }
 }

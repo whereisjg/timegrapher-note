@@ -111,7 +111,10 @@ private class Draft(val old: Watch?, id: String) {
     fun pick(m: CatModel?) {
         if (m == null) { w = w.copy(brand = "", model = "", modelText = ""); return }
         val one = m.movs.singleOrNull(); w = w.copy(brand = m.brand, model = m.id, modelText = "")
-        if (one != null) pick(one) else if (m.movs.isNotEmpty() && m.movs.none { it.value == w.mov }) w = w.copy(mov = "")
+        if (one != null) pick(one) else if (m.movs.isNotEmpty() && m.movs.none { it.value == w.mov }) {
+            // until one is chosen: what they have in common; values that came with the old movement go with it
+            val had = w.mov.isNotEmpty(); w = w.copy(mov = "", bph = m.bph ?: if (had) null else w.bph); (m.la ?: if (had) LA_USUAL else null)?.let { la = laText(it) }
+        }
         name(m.full)
     }
     fun type(s: String) { val t = s.trim().replace(Regex("\\s+"), " ").take(60); w = w.copy(brand = "", model = Catalog.customKey(t), modelText = t); name(t) }

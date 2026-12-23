@@ -150,8 +150,8 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     fun toggleWear(d: Day, w: Watch) { store.toggleWear(d, w.id); syncWear() }
     /** the record was measured with another watch than chosen */
     fun reassign(r: Rec, w: Watch) {
-        fun put(n: Rec) { store.update(r.ts) { n.copy(shared = it.shared) }; store.log.find { it.ts == r.ts }?.let(share::again) }
-        put(r.of(w)); say(tx("기록의 시계를 바꿨습니다."), tx("되돌리기")) { put(r) }
+        fun put(n: Rec) { store.update(r.ts) { n.copy(pos = it.pos, shared = it.shared) }; store.log.find { it.ts == r.ts }?.let(share::again) }
+        put(r.of(w, store.watch(r.wid)?.la)); say(tx("기록의 시계를 바꿨습니다."), tx("되돌리기")) { put(r) }
     }
     fun delete(r: Rec) { store.delete(setOf(r.ts)); say(tx("기록 1개를 지웠습니다."), tx("되돌리기")) { store.add(r); share.offer(r) } }
     fun save(w: Watch) { val new = store.watch(w.id) == null; store.put(w); if (new) choose(w); syncAlarms() }

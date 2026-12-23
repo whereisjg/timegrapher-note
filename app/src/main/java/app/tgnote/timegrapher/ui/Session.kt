@@ -116,10 +116,11 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
     }
     private suspend fun settle(sound: () -> Pair<FloatArray, Int>) {
         // a second sound between the ticks explains a failure, and also a doubtful value
-        suspend fun knocks() = withContext(Dispatchers.Default) { val (x, sr) = sound(); Tg.knocks(x, sr, bph, own = true) }.also { knocking = it }
+        suspend fun knocks() = try { withContext(Dispatchers.Default) { val (x, sr) = sound(); Tg.knocks(x, sr, bph, own = true) }.also { knocking = it } }
+            catch (e: CancellationException) { throw e } catch (e: Throwable) { false }   // also short of memory: the result itself stands
         try { val r = Reading(measure(sound), set.cal); if ((!r.usable || r.r.snr < SNR_MIN) && knocks()) fail(KNOCKS()) else if (r.usable) { reading = r; phase = Phase.DONE } else fail(QUIET()) }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { fail(if ((e as? Tg.Failure)?.why == Tg.Fail.SHORT) tx("녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.") else if (try { knocks() } catch (e: CancellationException) { throw e } catch (e: Throwable) { false }) KNOCKS() else QUIET()) }   // whatever went wrong, the advice is the same
+        catch (e: Exception) { fail(if ((e as? Tg.Failure)?.why == Tg.Fail.SHORT) tx("녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.") else if (knocks()) KNOCKS() else QUIET()) }   // whatever went wrong, the advice is the same
         catch (e: OutOfMemoryError) { fail(tx("메모리가 부족해 계산하지 못했습니다. 측정 시간을 줄여 다시 재 주세요.")) }
     }
     private fun fail(why: String) { m.host.stopMic(); job?.cancel(); message = why; reading = null; phase = Phase.FAILED }

@@ -64,7 +64,7 @@ Cancel any time in Google Play; your records are never deleted. The same Google 
 • Quartz (battery) watches cannot be measured
 
 ■ Privacy
-Sound and records stay on your phone and are never sent anywhere. No ads, no trackers, no login.
+Sound and records stay on your phone. Only if you switch on the movement statistics are measurements sent, anonymously. No ads, no trackers, no login.
 
 ---
 
@@ -125,7 +125,7 @@ Jederzeit in Google Play kündbar; Ihre Aufzeichnungen bleiben erhalten. Mit dem
 • Quarzuhren (Batterie) können nicht gemessen werden
 
 ■ Datenschutz
-Ton und Aufzeichnungen bleiben auf Ihrem Handy und werden nirgendwohin gesendet. Keine Werbung, keine Tracker, kein Login.
+Ton und Aufzeichnungen bleiben auf Ihrem Handy. Nur wenn Sie die Werk-Statistik einschalten, werden Messwerte anonym gesendet. Keine Werbung, keine Tracker, kein Login.
 
 ---
 
@@ -186,7 +186,7 @@ Google Play でいつでも解約でき、解約しても記録は消えませ�
 • クオーツ（電池式）時計は測定できません
 
 ■ プライバシー
-音と記録はスマホの中だけにあり、どこにも送信しません。広告やトラッキングはなく、ログインも不要です。
+音と記録はスマホの中に保存され、ムーブメント統計をオンにした場合のみ測定値を匿名で送信します。広告やトラッキングはなく、ログインも不要です。
 
 ---
 
@@ -247,7 +247,7 @@ Google Play でいつでも解約でき、解約しても記録は消えませ�
 • 石英（电池）表无法测量
 
 ■ 隐私
-声音和记录只保存在手机中，不会发送到任何地方。无广告、无追踪、无需登录。
+声音和记录保存在手机中，仅在开启机芯统计时才会匿名发送测量值。无广告、无追踪、无需登录。
 
 ---
 

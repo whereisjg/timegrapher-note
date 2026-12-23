@@ -52,6 +52,7 @@ class Share(private val store: Store, private val scope: CoroutineScope, private
         if (r.moved || (r.snr ?: 0) < SNR_MIN) return null    // only clear measurements: noise can fake a good amplitude or beat error
         val w = store.watch(r.wid) ?: return null
         val bph = r.bph?.takeIf { it in BPH } ?: return null
+        if (w.mov.split('|').getOrNull(1)?.toIntOrNull()?.let { it != bph } == true) return null   // not a reading of this movement
         val pos = Pos.of(r.pos) ?: return null
         // a value outside the server's ranges is left out rather than sinking the whole reading
         val amp = r.amp?.takeIf { it in 130.0..370.0 }?.roundToInt(); val be = r.be?.takeIf { it <= 10 }?.let(::r2); val rate = r.rate.takeIf { abs(it) <= 300 }?.let(::r2)

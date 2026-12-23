@@ -8,7 +8,9 @@ import app.tgnote.timegrapher.ui.Tab
 import app.tgnote.timegrapher.core.rateText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import app.tgnote.timegrapher.data.Pos
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -45,6 +47,9 @@ class Screens : OnPhone() {
         fun type(s: String) { rule.onAllNodes(hasSetTextAction()).onLast().performTextInput(s); settle() }
         show(m, Page.Form(null)); rule.onNodeWithText("모름").performScrollTo().performClick(); settle(); shot("lists_1_movements"); type("파텍"); shot("lists_2_found"); rule.onNodeWithText("파텍 필립 240").performClick(); settle(); shot("lists_3_form")
         rule.onNodeWithText("브랜드나 모델로 찾기").performScrollTo().performClick(); settle(); shot("lists_4_models"); type("로얄오크"); shot("lists_5_found"); rule.onNodeWithText("Royal Oak Jumbo (16202)").performClick(); settle(); shot("lists_6_form")
+        // to a model with several movements: the old beat rate goes, the Co-Axial lift angle comes, also when none is chosen
+        rule.onAllNodesWithText("Audemars Piguet Royal Oak Jumbo (16202)").onFirst().performScrollTo().performClick(); settle(); type("씨마스터"); rule.onNodeWithText("Seamaster Diver 300M").performScrollTo().performClick(); settle(); shot("lists_7_several")
+        rule.onAllNodesWithText("저장").onFirst().performClick(); settle(); m.watches.last().let { assertEquals("omega-seamaster-300m", it.model); assertEquals(listOf("", null, 38.0), listOf(it.mov, it.bph, it.la)) }
     }
     /** a watch whose pin knocks on the fork: 3.5 % fast and uneven, a second sound between the ticks */
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun knocking() = open { _, m ->
@@ -58,7 +63,8 @@ class Screens : OnPhone() {
         val r = m.log.first { it.wid != null }; val w = m.watches.first { it.id != r.wid }
         ui { m.tab = Tab.LOG }; rule.onAllNodes(hasText(rateText(r.rate), substring = true)).onFirst().performClick(); settle(); shot("record_1"); rule.onNodeWithText("시계 바꾸기").performClick(); settle(); shot("record_2_watches")
         rule.onAllNodes(hasText(w.name, substring = true) and hasClickAction()).onLast().performClick(); settle(); shot("record_3_done"); assertEquals(w.id, m.store.log.first { it.ts == r.ts }.wid)
-        rule.onNodeWithText("되돌리기").performClick(); settle(); assertEquals(r, m.store.log.first { it.ts == r.ts })
+        val p = Pos.entries.first { it.key != r.pos }; ui { m.store.update(r.ts) { it.copy(pos = p.key) } }   // corrected in between: undo leaves it
+        rule.onNodeWithText("되돌리기").performClick(); settle(); assertEquals(r.copy(pos = p.key), m.store.log.first { it.ts == r.ts })
     }
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w800dp-h360dp-land-xhdpi") fun side() = all("side_en")
     @Test @Config(sdk = [35], qualifiers = "de-rDE-w360dp-h740dp-night-xhdpi") fun dark() = all("dark_de")

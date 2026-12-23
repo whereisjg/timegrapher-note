@@ -73,7 +73,7 @@ data class Watch(
             w.mov == "om3861|21600|" -> w.copy(mov = "om3861|21600|36", la = if (w.la == 52.0) 36.0 else w.la)
             w.mov == "om3861|21600|38" -> w.copy(mov = "om3861|21600|36", la = if (w.la == 38.0) 36.0 else w.la)
             // listed with 21,600 up to version 13: only the H-50, built on it, beats that slowly
-            w.mov == "eta2801|21600|50" -> if ("hamilton" in (w.brand + w.modelText + w.name).lowercase() || "해밀턴" in w.name) w.copy(mov = "h50|21600|") else w.copy(mov = "eta2801|28800|50", bph = if (w.bph == 21600) null else w.bph)
+            w.mov == "eta2801|21600|50" -> if ((w.brand + w.modelText + w.name).lowercase().let { "hamilton" in it || "해밀턴" in it }) w.copy(mov = "h50|21600|") else w.copy(mov = "eta2801|28800|50", bph = if (w.bph == 21600) null else w.bph)
             // the OP X and OP XI of the PAM 111 / 112 are made from the faster 6497-2
             w.model == "panerai-luminor-marina-6497" && w.mov == "unitas6497|18000|" -> w.copy(mov = "eta64972|21600|", bph = if (w.bph == 18000) null else w.bph)
             w.model == "rolex-daytona-4130" && w.mov == "r3235|28800|" -> w.copy(mov = "r4130|28800|")
@@ -120,9 +120,10 @@ data class Rec(
     /**
      * the same measurement, counted for [w]. The amplitude is proportional to the lift angle; a Co-Axial (40° or less) is
      * worked out in another way, so from or to one the amplitude and the beat error are left blank.
+     * [was]: lift angle of the watch it belonged to, for records from before version 13, which do not carry their own.
      */
-    fun of(w: Watch): Rec {
-        val l = la ?: return copy(wid = w.id, watch = w.name)
+    fun of(w: Watch, was: Double? = null): Rec {
+        val l = la ?: was ?: return copy(wid = w.id, watch = w.name)
         val same = (l <= 40) == (w.la <= 40)
         return copy(wid = w.id, watch = w.name, la = w.la, amp = if (same) amp?.let { it * w.la / l }?.takeIf { it in 130.0..370.0 } else null, be = if (same) be else null)
     }

@@ -121,6 +121,10 @@ class DataTest {
         // the ETA 2801 was listed with the wrong beat rate; the Hamilton H-50 filed under it really beats 21,600
         fun fixed(name: String, brand: String) = Watch.fixMovement(Watch(id = "a", name = name, brand = brand, mov = "eta2801|21600|50", bph = 21600))
         assertEquals("eta2801|28800|50", fixed("막스빌", "Junghans").mov); assertNull(fixed("막스빌", "Junghans").bph); assertEquals("h50|21600|", fixed("카키", "Hamilton").mov); assertEquals(21600, fixed("카키", "Hamilton").bph)
+        assertEquals("h50|21600|", Watch.fixMovement(Watch(id = "a", name = "아버지 시계", modelText = "해밀턴 카키필드", mov = "eta2801|21600|50", bph = 21600)).mov)
+        // several movements: what they share is filled in, and a Co-Axial is always known as one
+        fun both(id: String) = Catalog.model(id)!!.let { it.bph to it.la }
+        assertEquals(null to 38.0, both("omega-seamaster-300m")); assertEquals(null to 38.0, both("omega-seamaster-aqua-terra")); assertEquals(21600 to null, Catalog.models.single { it.full == "Omega Speedmaster Professional" }.let { it.bph to it.la })
         Watch.fixMovement(Watch(id = "a", name = "파네라이", brand = "Panerai", model = "panerai-luminor-marina-6497", mov = "unitas6497|18000|", bph = 18000)).let { assertEquals("eta64972|21600|", it.mov); assertNull(it.bph); assertNotNull(Catalog.movement(it.mov)) }
         for ((q, n) in listOf("루이비통 땅부르" to "Tambour", "롤렉스 랜드드웰러" to "Land-Dweller", "梅花" to "Titoni", "union glashutte" to "Noramis", "프랭크 뮬러" to "Vanguard")) assertTrue(q, Catalog.find(q).any { n in it.full })
         assertFalse(Catalog.labelOk("me@home")); assertFalse(Catalog.labelOk("전화 01012345678")); assertTrue(Catalog.labelOk("Seiko 5 (SNK809)"))
