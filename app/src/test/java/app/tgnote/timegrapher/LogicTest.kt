@@ -3,6 +3,7 @@ package app.tgnote.timegrapher
 import app.tgnote.timegrapher.core.Day
 import app.tgnote.timegrapher.core.Lang
 import app.tgnote.timegrapher.data.*
+import app.tgnote.timegrapher.engine.Tg
 import app.tgnote.timegrapher.logic.*
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -80,6 +81,21 @@ class LogicTest {
         assertEquals(12.5, Live.needs(28800), 1e-9); assertEquals(16.5, Live.needs(null), 1e-9); assertEquals(16.5, Live.needs(21600), 1e-9)
     }
 
+    /** a knocking watch: 3.5 % fast, uneven, with a second sound near half a beat */
+    @Test fun knocking() {
+        fun watch(bph: Int, fast: Double, knock: Double, sec: Int = 30): FloatArray {
+            val sr = 48000; val r = Random(5); val x = FloatArray(sec * sr) { (r.nextDouble(-1.0, 1.0) * 0.002).toFloat() }; val p = 3600.0 / bph / fast; var t = 0.05
+            fun put(at: Double, a: Double) { val i = (at * sr).toInt(); for (k in 0 until 400) x[i + k] += (a * exp(-k / 60.0) * sin(2 * PI * 6000 * k / sr)).toFloat() }
+            while (t + 0.3 < sec) { put(t, 0.1); if (knock > 0) put(t + 0.48 * p, knock * r.nextDouble(0.5, 1.2)); t += p * (if (knock > 0) r.nextDouble(0.98, 1.02) else 1.0) }
+            return x
+        }
+        for (bph in listOf(21600, 28800)) for (set in listOf(bph, null)) {
+            assertTrue("$bph $set", Tg.knocks(watch(bph, 1.035, 0.08), 48000, set)); assertFalse("$bph $set", Tg.knocks(watch(bph, 1.0, 0.0), 48000, set))
+            assertFalse("only fast $bph $set", Tg.knocks(watch(bph, 1.035, 0.0), 48000, set)); assertFalse(Tg.knocks(watch(bph, 1.035, 0.08, 10), 48000, set))
+        }
+        assertFalse(Tg.knocks(FloatArray(48000 * 20), 48000, null))
+    }
+
     @Test fun wav() {
         val x = ShortArray(100_001) { (it * 37 % 60000 - 30000).toShort() }; val o = ByteArrayOutputStream(); Wav.write(o, x, 44100)
         val s = Wav.read(o.toByteArray(), 60)!!; assertEquals(44100, s.sr); assertEquals(x.size, s.x.size); assertTrue(x.indices.all { s.x[it] == x[it] / 32768f })
@@ -97,5 +113,15 @@ class LogicTest {
         answer = "false"; val r = rec(9, 1.0); s.add(r); repeat(4) { if (it == 0) sh.offer(r) else sh.flush(); delay(100) }; assertEquals(4, s.settings.queue[0].tries); sh.flush(); delay(100); assertTrue(s.settings.queue.isEmpty())
         answer = "offline"; val q = rec(10, 1.0); s.add(q); sh.offer(q); delay(100); assertEquals(0, s.settings.queue[0].tries); assertNull(sh.forget())
         sh.switch(false); assertTrue(s.settings.queue.isEmpty()); val n = sent.size; sh.offer(rec(11, 1.0)); sh.flush(); delay(50); assertEquals(n, sent.size)
+    }
+
+    /** a record moved to the watch it was really measured with */
+    @Test fun recordOfAnotherWatch() = runBlocking {
+        val r = Rec(1, "a", "가", "다이얼 위", 3.0, amp = 300.0, be = 0.1, bph = 21600, snr = 400, la = 50.0); val b = Watch("b", "나", la = 52.0, mov = "h50|21600|52"); val n = r.of(b)
+        assertEquals(listOf("b", "나", 52.0, 0.1), listOf(n.wid, n.watch, n.la, n.be)); assertEquals(312.0, n.amp!!, 1e-9); assertNull(r.of(b.copy(la = 38.0)).amp); assertNull(r.copy(amp = 365.0).of(b).amp); assertEquals(300.0, r.copy(la = null).of(b).amp!!, 0.0)
+        val s = Store(File(System.getProperty("java.io.tmpdir"), "wn-move-${System.nanoTime()}")); val sent = ArrayList<String>(); var on = false
+        val sh = Share(s, CoroutineScope(Dispatchers.Default)) { _, body -> if (!on) throw java.io.IOException(); synchronized(sent) { sent += body }; "true" }
+        s.put(Watch("a", "가", mov = "mt54|28800|")); s.put(b); s.set { it.copy(share = true) }; s.add(r); sh.offer(r); delay(100); s.update(1) { it.of(b) }; on = true; sh.again(s.log[0]); delay(200)
+        assertEquals(1, sent.size); assertEquals("h50", JSONObject(sent[0]).getString("p_movement")); assertTrue(s.log[0].shared)
     }
 }

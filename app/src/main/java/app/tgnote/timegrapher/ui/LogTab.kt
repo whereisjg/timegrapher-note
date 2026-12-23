@@ -2,6 +2,7 @@ package app.tgnote.timegrapher.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -35,6 +36,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -100,15 +102,20 @@ private fun Swipe(onDelete: () -> Unit, content: @Composable () -> Unit) {
     }
 }
 
-/** one record: all its values, a wrong position corrected, or deleted */
+/** one record: all its values, a wrong watch or position corrected, or deleted */
 @Composable
 fun RecordSheet(ts: Long, onClose: () -> Unit) {
     val m = LocalApp.current; val r = m.store.log.find { it.ts == ts }; if (r == null) { LaunchedEffect(Unit) { onClose() }; return }
-    val w = m.store.watch(r.wid); val d = Day.of(r.ts); var image by remember { mutableStateOf(false) }
+    val w = m.store.watch(r.wid); val d = Day.of(r.ts); var image by remember { mutableStateOf(false) }; var pick by remember { mutableStateOf(false) }
     if (image) { ReportSheet(r, w) { image = false }; return }
+    if (pick) { WatchList(r.wid, { pick = false }) { if (it.id != r.wid) { onClose(); m.reassign(r, it) } }; return }
     Sheet(null, onClose) {
         Column(Modifier.padding(horizontal = 22.dp).padding(top = 4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) { WatchPic(w, 46.dp); GapW(14.dp); Column(Modifier.weight(1f)) { T(watchText(r, w), Ui.t.title); T(d.full + " · " + timeText(r.ts), Ui.t.small, Ui.c.muted) } }
+            val other = m.watches.any { it.id != r.wid }
+            Row(Modifier.clip(RoundedCornerShape(14.dp)).then(if (other) Modifier.clickable(role = Role.Button, onClickLabel = tx("시계 바꾸기")) { pick = true } else Modifier).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                WatchPic(w, 46.dp); GapW(14.dp); Column(Modifier.weight(1f)) { T(watchText(r, w), Ui.t.title); T(d.full + " · " + timeText(r.ts), Ui.t.small, Ui.c.muted) }
+                if (other) { GapW(10.dp); T(tx("시계 바꾸기"), Ui.t.label, Ui.c.gold) }
+            }
             Gap(16.dp)
             Row(verticalAlignment = Alignment.Bottom) { T(rateText(r.rate), Ui.t.big, max = 1); GapW(8.dp); T(tx("초/일") + (r.rateErr?.let { "  ± " + fix(it, 2) } ?: ""), Ui.t.label, Ui.c.muted, Modifier.padding(bottom = 8.dp)) }
             Gap(10.dp)

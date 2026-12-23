@@ -117,6 +117,16 @@ data class Rec(
         .putOpt("rateErr", rateErr).putOpt("amp", amp).putOpt("be", be).putOpt("bph", bph).putOpt("snr", snr)
         .putOpt("mv", if (moved) 1 else null).putOpt("sh", if (shared) 1 else null).putOpt("la", la).putOpt("dur", dur)
 
+    /**
+     * the same measurement, counted for [w]. The amplitude is proportional to the lift angle; a Co-Axial (40° or less) is
+     * worked out in another way, so from or to one the amplitude and the beat error are left blank.
+     */
+    fun of(w: Watch): Rec {
+        val l = la ?: return copy(wid = w.id, watch = w.name)
+        val same = (l <= 40) == (w.la <= 40)
+        return copy(wid = w.id, watch = w.name, la = w.la, amp = if (same) amp?.let { it * w.la / l }?.takeIf { it in 130.0..370.0 } else null, be = if (same) be else null)
+    }
+
     companion object {
         fun of(o: JSONObject): Rec? {
             val ts = o.num("ts")?.toLong()?.takeIf { it > 0 } ?: return null

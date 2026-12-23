@@ -826,4 +826,39 @@ object Tg {
         if (clearOnly && r.snr < 25) throw Failure(Fail.WEAK)
         return r
     }
+
+    /**
+     * Knocking: with too much amplitude the impulse pin hits the outside of the lever fork. That gives a second loud sound
+     * about halfway between two ticks and a beat some % too fast and uneven, far outside the +-400 s/day searched above, so
+     * [measure] fails. Asked after such a failure. Seen in one real watch (Hamilton, 2026-12-23): 3.5 % fast, likeness at
+     * half a beat 0.45; every other recording was at most 0.3 % off its beat rate.
+     * own: x may be overwritten; what [measure] left of it will do.
+     */
+    fun knocks(x: FloatArray, sr: Int, bph: Int?, own: Boolean = false): Boolean {
+        val y = highpass(x, sr.toDouble(), 4000.0, if (own) x else FloatArray(x.size)); highpass(y, sr.toDouble(), 4000.0, y)
+        val k = sr / 1000; val n = y.size / k; val win = 4000; val far = 540     // steps of 1 ms, pieces of 4 s
+        if (k < 1 || n < 3 * win + far) return false
+        val lev = DoubleArray(n) { i -> var s = 0.0; for (j in i * k until i * k + k) s += y[j].toDouble() * y[j]; sqrt(s / k) }
+        val top = sorted(lev)[(n * 0.99).toInt()]; for (i in 0 until n) lev[i] = min(lev[i], top)     // a bump must not outweigh the ticks
+        val e = DoubleArray(n) { i -> if (i < 2 || i > n - 3) lev[i] else (lev[i - 2] + 2 * lev[i - 1] + 3 * lev[i] + 2 * lev[i + 1] + lev[i + 2]) / 9 }
+        // likeness of each piece with itself, so many ms later
+        val like = (0..n - win - far step win).mapNotNull { at ->
+            fun mean(o: Int): Double { var s = 0.0; for (i in o until o + win) s += e[i]; return s / win }
+            val m0 = mean(at); val a = DoubleArray(far) { l -> val ml = mean(at + l); var s = 0.0; for (i in at until at + win) s += (e[i] - m0) * (e[i + l] - ml); s }
+            if (a[0] > 0) DoubleArray(far) { a[it] / a[0] } else null
+        }
+        if (like.size < 3) return false
+        val all = DoubleArray(far) { l -> like.sumOf { it[l] } / like.size }
+        fun best(a: DoubleArray, from: Int, to: Int): Int { var m = from; for (l in from..to) if (a[l] > a[m]) m = l; return m }
+        val beat: Double; val lo: Int; val hi: Int
+        if (bph != null) { beat = 3.6e6 / bph; lo = (0.92 * beat).toInt(); hi = min(far / 2 - 1, ceil(1.02 * beat).toInt()) }
+        else {   // two beats of a fast watch look like one of a slow watch: take it as the fast one
+            var p = best(all, 95, 262).toDouble(); if (p > 190) p /= 2
+            beat = listOf(21600, 25200, 28800, 36000, 19800).map { 3.6e6 / it }.minBy { abs(it / p - 1) }; lo = (0.92 * beat).toInt(); hi = ceil(1.02 * beat).toInt()
+        }
+        val p = best(all, lo, hi); val half = best(all, (0.42 * p).toInt(), (0.58 * p).toInt())
+        // timed over two beats: with a large beat error the ticks are not one period apart, but every second one is two
+        val two = best(all, 2 * lo, 2 * hi); val quiet = median(all.copyOfRange((0.2 * p).toInt(), (0.35 * p).toInt()))
+        return 2 * beat / two in 1.008..1.08 && two > 2 * lo && all[p] > 0.35 && all[half] - max(0.0, quiet) > 0.25 && like.count { abs(best(it, lo, hi) / p.toDouble() - 1) < 0.03 } >= 0.7 * like.size
+    }
 }

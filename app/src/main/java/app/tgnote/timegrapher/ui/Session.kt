@@ -64,6 +64,8 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
     var reading by mutableStateOf<Reading?>(null); private set
     /** why it failed, or why it ended early */
     var message by mutableStateOf(""); private set
+    /** it failed because of a regular second sound between the ticks: a quieter place would not help */
+    var knocking by mutableStateOf(false); private set
     /** time stamp of the saved record */
     var saved by mutableStateOf<Long?>(null); private set
     val beats = Beats()
@@ -110,12 +112,14 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
     private suspend fun finish() {
         val l = live ?: return
         m.host.stopMic(); phase = Phase.WORK; ts = m.clock(); calc?.join()
-        settle { measure { l.sound() to l.sr } }
+        settle { l.sound() to l.sr }
     }
-    private suspend fun settle(run: suspend () -> Tg.Result) {
-        try { val r = Reading(run(), set.cal); reading = r; if (r.usable) phase = Phase.DONE else fail(QUIET()) }
+    private suspend fun settle(sound: () -> Pair<FloatArray, Int>) {
+        // a second sound between the ticks explains a failure, and also a doubtful value
+        suspend fun knocks() = withContext(Dispatchers.Default) { val (x, sr) = sound(); Tg.knocks(x, sr, bph, own = true) }.also { knocking = it }
+        try { val r = Reading(measure(sound), set.cal); if ((!r.usable || r.r.snr < SNR_MIN) && knocks()) fail(KNOCKS()) else if (r.usable) { reading = r; phase = Phase.DONE } else fail(QUIET()) }
         catch (e: CancellationException) { throw e }
-        catch (e: Exception) { fail(if ((e as? Tg.Failure)?.why == Tg.Fail.SHORT) tx("녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.") else QUIET()) }   // whatever went wrong, the advice is the same
+        catch (e: Exception) { fail(if ((e as? Tg.Failure)?.why == Tg.Fail.SHORT) tx("녹음이 짧습니다. 최소 12~16초, 권장 60초 이상 재 주세요.") else if (try { knocks() } catch (e: CancellationException) { throw e } catch (e: Throwable) { false }) KNOCKS() else QUIET()) }   // whatever went wrong, the advice is the same
         catch (e: OutOfMemoryError) { fail(tx("메모리가 부족해 계산하지 못했습니다. 측정 시간을 줄여 다시 재 주세요.")) }
     }
     private fun fail(why: String) { m.host.stopMic(); job?.cancel(); message = why; reading = null; phase = Phase.FAILED }
@@ -132,7 +136,7 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
         job = m.scope.launch {
             val s = withContext(Dispatchers.IO) { try { read() } catch (e: Exception) { null } catch (e: OutOfMemoryError) { null } }
             if (s == null) { fail(tx("이 파일을 읽지 못했습니다. m4a, mp3, wav 녹음 파일로 다시 시도해 주세요.")); return@launch }
-            sec = s.x.size.toFloat() / s.sr; settle { measure { s.x to s.sr } }
+            sec = s.x.size.toFloat() / s.sr; settle { s.x to s.sr }
         }
     }
 
@@ -154,5 +158,6 @@ class Session(private val m: AppModel, val watch: Watch?, pos: Pos) {
     val again: () -> Unit = { m.measure(watch, this.pos) }
     fun leave() = m.leaveSession()
 
-    companion object { const val RATE = 48_000; private fun QUIET() = tx("소음이 적은 곳에서 다시 시도해 주세요.") }
+    companion object { const val RATE = 48_000; private fun QUIET() = tx("소음이 적은 곳에서 다시 시도해 주세요.")
+        private fun KNOCKS() = tx("틱 사이에 규칙적인 소리가 한 번 더 들려 오차를 계산하지 못했습니다. 태엽을 끝까지 감은 직후라면 몇 시간 뒤에 다시 재 보고, 그래도 같으면 점검을 권합니다.") }
 }

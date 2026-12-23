@@ -5,12 +5,17 @@ import app.tgnote.timegrapher.ui.AppModel
 import app.tgnote.timegrapher.ui.Page
 import app.tgnote.timegrapher.ui.Session
 import app.tgnote.timegrapher.ui.Tab
+import app.tgnote.timegrapher.core.rateText
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
@@ -40,6 +45,20 @@ class Screens : OnPhone() {
         fun type(s: String) { rule.onAllNodes(hasSetTextAction()).onLast().performTextInput(s); settle() }
         show(m, Page.Form(null)); rule.onNodeWithText("모름").performScrollTo().performClick(); settle(); shot("lists_1_movements"); type("파텍"); shot("lists_2_found"); rule.onNodeWithText("파텍 필립 240").performClick(); settle(); shot("lists_3_form")
         rule.onNodeWithText("브랜드나 모델로 찾기").performScrollTo().performClick(); settle(); shot("lists_4_models"); type("로얄오크"); shot("lists_5_found"); rule.onNodeWithText("Royal Oak Jumbo (16202)").performClick(); settle(); shot("lists_6_form")
+    }
+    /** a watch whose pin knocks on the fork: 3.5 % fast and uneven, a second sound between the ticks */
+    @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun knocking() = open { _, m ->
+        val r = java.util.Random(3); val x = ShortArray(64 * 48000) { (r.nextGaussian() * 30).toInt().toShort() }; var t = 0.1; val p = 3600.0 / m.watches[0].bph!! / 1.035
+        fun put(at: Double, a: Double) { val i = (at * 48000).toInt(); for (k in 0 until 400) x[i + k] = (x[i + k] + a * kotlin.math.exp(-k / 60.0) * kotlin.math.sin(k * 0.8)).toInt().toShort() }
+        while (t < 63) { put(t, 9000.0); put(t + 0.48 * p, 4000.0 + 5000 * r.nextDouble()); t += p * (0.98 + 0.04 * r.nextDouble()) }
+        shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO); hear(x); nap = 10; ui { m.measure() }; until("an end") { m.session!!.phase in setOf(Session.Phase.DONE, Session.Phase.FAILED) }; shot("knocking"); assertEquals(true, m.session!!.knocking)
+    }
+    /** a saved record given to another watch */
+    @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun record() = open { _, m ->
+        val r = m.log.first { it.wid != null }; val w = m.watches.first { it.id != r.wid }
+        ui { m.tab = Tab.LOG }; rule.onAllNodes(hasText(rateText(r.rate), substring = true)).onFirst().performClick(); settle(); shot("record_1"); rule.onNodeWithText("시계 바꾸기").performClick(); settle(); shot("record_2_watches")
+        rule.onAllNodes(hasText(w.name, substring = true) and hasClickAction()).onLast().performClick(); settle(); shot("record_3_done"); assertEquals(w.id, m.store.log.first { it.ts == r.ts }.wid)
+        rule.onNodeWithText("되돌리기").performClick(); settle(); assertEquals(r, m.store.log.first { it.ts == r.ts })
     }
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w800dp-h360dp-land-xhdpi") fun side() = all("side_en")
     @Test @Config(sdk = [35], qualifiers = "de-rDE-w360dp-h740dp-night-xhdpi") fun dark() = all("dark_de")

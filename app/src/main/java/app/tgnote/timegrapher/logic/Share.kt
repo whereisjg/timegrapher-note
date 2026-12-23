@@ -65,6 +65,8 @@ class Share(private val store: Store, private val scope: CoroutineScope, private
 
     /** a record was saved: send it when sharing is on */
     fun offer(r: Rec) { if (on && enqueue(r)) flush() }
+    /** a record was given another watch: what is still waiting is sent for that one */
+    fun again(r: Rec) { store.set { s -> s.copy(queue = s.queue.filter { it.ts != r.ts }) }; offer(r) }
     private fun enqueue(r: Rec): Boolean {
         if (r.shared || store.settings.queue.any { it.ts == r.ts }) return false
         val b = reading(r) ?: return false
