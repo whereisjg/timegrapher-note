@@ -9,8 +9,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * Overhaul reminders. The page decides what to remind about and when (it owns the watch data) and hands over a list
- * [{id, at (ms since epoch), title, body}]. It is kept here so the alarms can be set again after a restart or an update.
+ * Reminders of an overhaul and to measure. The page decides what to remind about and when (it owns the watch data) and hands over a list
+ * [{id, at (ms since epoch), title, body, ch ("measure" or none)}]. It is kept here so the alarms can be set again after a restart or an update.
  */
 final class Reminders {
     private static final String PREF = "reminders";
@@ -49,6 +49,7 @@ final class Reminders {
                 in.putExtra("id", id);
                 in.putExtra("title", o.optString("title"));
                 in.putExtra("body", o.optString("body"));
+                in.putExtra("ch", o.optString("ch"));
                 PendingIntent pi = PendingIntent.getBroadcast(c, id, in, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
                 am.setAndAllowWhileIdle(AlarmManager.RTC, at, pi);   // inexact: no special permission, may slip a little
                 if (ids.length() > 0) ids.append(',');

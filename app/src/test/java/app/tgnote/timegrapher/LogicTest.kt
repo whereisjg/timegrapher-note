@@ -50,6 +50,29 @@ class LogicTest {
         val a = org.json.JSONArray(Alerts.overhaul(listOf(w("2022-08-01"), w("2020-01-01")), today.n * 86_400_000L)); assertEquals(2, a.length()); assertTrue(a.getJSONObject(0).getLong("at") < a.getJSONObject(1).getLong("at"))
     }
 
+    @Test fun measureReminder() {
+        val sun = Day.of(2026, 12, 20); assertEquals(0, sun.weekday); val now = today.n * 86_400_000L + 12 * 3_600_000L
+        fun r(d: Day, id: String) = rec(0, 1.0).copy(ts = d.n * 86_400_000L + 43_200_000L, wid = id)
+        val ws = listOf(Watch("a", "가"), Watch("b", "나"), Watch("c", "안 잰 것"))
+        fun plan(log: List<Rec>, weeks: Int = 2, since: Day? = null) = org.json.JSONArray(Alerts.measure(ws, log, weeks, since, now)).let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.map { Day.of(it.getLong("at")) to it.getString("body") }
+        assertTrue(plan(emptyList()).isEmpty()); assertTrue(plan(listOf(r(today, "a")), 0).isEmpty()); assertTrue(plan(listOf(r(today, "c0"))).isEmpty())
+        val a = plan(listOf(r(sun, "a"))); assertEquals(listOf(14, 28, 42), a.map { it.first - sun }); assertEquals("가: 잰 지 14일 지났습니다. 지난번과 같은 자세로 재 보세요.", a[0].second)   // three times, then no more
+        val b = plan(listOf(r(sun, "a"), r(sun + -9, "b"))); assertTrue(b.all { it.first.weekday == 0 }); assertTrue(b.zipWithNext().all { (x, y) -> y.first - x.first >= 14 }); assertEquals("나 외 1개: 잰 지 2주가 넘었습니다. 지난번과 같은 자세로 재 보세요.", b.first { "외" in it.second }.second)
+        assertTrue(plan(listOf(r(today + -200, "a"))).isEmpty()); assertEquals(listOf(5, 19, 33), plan(listOf(r(today + -200, "a")), since = today).map { it.first - today })   // long ago: counted from the day it was switched on
+    }
+
+    @Test fun monthly() {
+        val ws = listOf(Watch("a", "가"), Watch("b", "나", service = Day.of(2021, 12, 1)), Watch("c", "다")); val nov = Day.of(2026, 11, 1)
+        fun r(d: Day, id: String, rate: Double, pos: Pos = Pos.UP, amp: Double? = 290.0, snr: Int = 200) = rec(0, rate, pos, amp).copy(ts = d.n * 86_400_000L + 43_200_000L, wid = id, snr = snr)
+        val log = listOf(r(Day.of(2026, 9, 3), "c", 1.0), r(Day.of(2026, 10, 1), "a", 2.0), r(Day.of(2026, 10, 9), "a", 4.0), r(Day.of(2026, 11, 1), "a", 6.0, amp = 280.0), r(Day.of(2026, 11, 30), "a", 8.0, amp = 280.0), r(Day.of(2026, 11, 30), "a", 99.0, snr = 10), r(Day.of(2026, 11, 5), "b", -1.0, Pos.H6), r(Day.of(2026, 12, 1), "a", 50.0))
+        val wear = listOf(Worn(Day.of(2026, 10, 31), "a"), Worn(Day.of(2026, 11, 2), "b"), Worn(Day.of(2026, 11, 3), "b"), Worn(Day.of(2026, 11, 4), "a"), Worn(Day.of(2026, 11, 5), "gone"))
+        val m = Monthly(nov, ws, log, wear, today); assertFalse(m.running); assertEquals(4, m.measured); assertEquals(2, m.watchesMeasured); assertEquals(3, m.days); assertEquals(listOf("b" to 2, "a" to 1), m.ranking.map { it.first.id to it.second })
+        assertEquals(listOf("a", "b"), m.lines.map { it.watch.id }); m.lines[0].let { assertEquals(7.0, it.now.rate, 1e-9); assertEquals(4.0, it.rate!!, 1e-9); assertEquals(-10.0, it.amp!!, 1e-9) }; assertNull(m.lines[1].rate)
+        assertEquals(listOf("c"), m.missed.map { it.id }); assertEquals(listOf("b"), m.service.map { it.first.id }); assertTrue(m.health.isEmpty())
+        val d = Monthly(Day.of(2026, 12, 1), ws, log, wear, today); assertTrue(d.running); assertEquals(1, d.measured)
+        val range = Monthly.range(log, wear, today)!!; assertEquals(Day.of(2026, 9, 1), range.start); assertEquals(Day.of(2026, 12, 1), Monthly.start(range, today)); assertEquals(nov, Monthly.start(range, Day.of(2026, 12, 7))); assertNull(Monthly.range(emptyList(), emptyList(), today))
+    }
+
     @Test fun wear() {
         val ws = listOf(Watch("a", "가", price = 1000), Watch("b", "나"), Watch("w1797000000000", "새것"))
         val log = (0..99).map { Worn(today + -it, if (it % 10 == 0) "b" else "a") }.sortedBy { it.day } + Worn(today, "지운 시계")

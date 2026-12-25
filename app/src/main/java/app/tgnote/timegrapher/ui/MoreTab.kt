@@ -48,13 +48,14 @@ import app.tgnote.timegrapher.core.full
 import app.tgnote.timegrapher.core.intText
 import app.tgnote.timegrapher.core.tx
 import app.tgnote.timegrapher.data.Backup
+import app.tgnote.timegrapher.data.Settings
 import app.tgnote.timegrapher.logic.BoardRow
 import kotlinx.coroutines.launch
 
 @Composable
 fun MoreTab() {
     val m = LocalApp.current; val s = m.store.settings
-    var lang by remember { mutableStateOf(false) }; var wipe by remember { mutableStateOf(false) }; var load by remember { mutableStateOf<Backup?>(null) }
+    var lang by remember { mutableStateOf(false) }; var weeks by remember { mutableStateOf(false) }; var wipe by remember { mutableStateOf(false) }; var load by remember { mutableStateOf<Backup?>(null) }
     Scroll {
         Title(tx("더보기"))
         Column(Modifier.padding(horizontal = SIDE)) {
@@ -62,9 +63,10 @@ fun MoreTab() {
             ProCard(); Gap(6.dp)
             Heading(tx("알림")); Muted()
             Rows(Modifier,
+                { ListRow(tx("측정 시기에 알림 받기"), tx("잰 지 오래된 시계를 일요일 오전 10시에 한 번에 모아 알려 드립니다."), Icon.Bell, value = weeksText(s.measureWeeks), onClick = { weeks = true }) },
                 { SwitchRow(tx("오버홀 시기에 알림 받기"), tx("날짜를 넣은 시계는 권장 시기 6개월 전과 그날 오전 10시에 알려 드립니다."), Icon.Bell, s.remind) { m.remind(it) } },
                 { WearNoteRow(card = false) },
-                if (s.remind || s.wearNote) ({ ListRow(tx("시험 알림 보내기"), icon = Icon.Info, onClick = { m.testAlarm() }) }) else null)
+                if (s.remind || s.wearNote || s.measureWeeks > 0) ({ ListRow(tx("시험 알림 보내기"), icon = Icon.Info, onClick = { m.testAlarm() }) }) else null)
             Heading(tx("익명 통계"), Modifier.padding(top = 8.dp))
             Rows(Modifier, { ListRow(tx("같은 시계들과 비교하기"), tx("같은 모델·무브먼트를 쓰는 사람들의 진폭과 비트 에러"), Icon.People, value = tx(if (s.share) "켜짐" else "꺼짐"), onClick = { m.open(Page.Stats) }) })
             Heading(tx("백업"), Modifier.padding(top = 8.dp))
@@ -81,9 +83,15 @@ fun MoreTab() {
         }
     }
     if (lang) Sheet(tx("언어"), { lang = false }) { for ((c, n) in Lang.all) Choice(n, Lang.code == c) { m.language(c); lang = false } }
+    if (weeks) Sheet(tx("측정 시기에 알림 받기"), { weeks = false }) {
+        for (n in Settings.WEEKS) Choice(weeksText(n), s.measureWeeks == n) { weeks = false; m.measureNote(n) }
+        T(tx("한 번이라도 잰 시계만 알려 드립니다. 세 번 알려도 재지 않은 시계는 다시 잴 때까지 알리지 않습니다."), Ui.t.small, Ui.c.muted, Modifier.padding(horizontal = 22.dp, vertical = 10.dp))
+    }
     if (wipe) Ask(tx("측정 기록 {0}개를 모두 지울까요?", m.store.log.size), tx("되돌릴 수 없습니다. 시계와 착용 기록은 남습니다."), tx("모두 지우기"), true, { wipe = false }) { wipe = false; m.store.clearLog(); m.say(tx("측정 기록을 모두 지웠습니다.")) }
     load?.let { b -> Ask(tx("이 백업으로 바꿀까요?"), (b.at?.let { tx("{0}에 만든 백업입니다.", Day.of(it).full) + " " } ?: "") + tx("시계 {0}개와 기록 {1}개가 들어 있습니다. 지금 이 폰의 시계 {2}개와 기록 {3}개는 이 내용으로 바뀝니다.", b.watches.size, b.log.size, m.store.watches.size, m.store.log.size), tx("이 백업으로 바꾸기"), true, { load = null }) { load = null; m.load(b); m.say(tx("백업을 불러왔습니다: 시계 {0}개, 기록 {1}개.", b.watches.size, b.log.size)) } }
 }
+
+private fun weeksText(n: Int) = if (n == 0) tx("꺼짐") else tx("{0}주마다", n)
 
 /** the column of a page: scrolls, and stays readable on wide screens */
 @Composable
@@ -99,7 +107,7 @@ private fun ProCard() {
     if (m.pro) { Rows(Modifier, { ListRow(tx("워치노트 프로"), tx("모든 기능을 쓰고 있습니다."), Icon.Crown, value = if (m.shop.subscribed) tx("구독 관리") else null, onClick = if (m.shop.subscribed) ({ m.host.manage() }) else ({ m.open(Page.Pro) })) }); return }
     Column(Modifier.fillMaxWidth().clip(CARD).background(Brush.linearGradient(listOf(Ui.c.tint, Ui.c.surface))).border(1.dp, Ui.c.brass.copy(alpha = 0.55f), CARD).clickable(role = Role.Button) { m.open(Page.Pro) }.padding(20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { Ic(Icon.Crown, size = 24.dp, color = Ui.c.gold); GapW(10.dp); T(tx("워치노트 프로"), Ui.t.name, modifier = Modifier.weight(1f)); if (m.shop.trial > 0) Tag(tx("{0}일 무료", m.shop.trial), Tone.NOTE, Modifier.background(Ui.c.raised, PILL)) }
-        Gap(8.dp); T(tx("시계를 모두 등록하고, 모든 기록과 자세별 차이, 착용 통계까지 봅니다."), Ui.t.body, Ui.c.muted); Gap(14.dp)
+        Gap(8.dp); T(tx("시계를 모두 등록하고, 월간 리포트와 자세별 차이, 착용 통계까지 봅니다."), Ui.t.body, Ui.c.muted); Gap(14.dp)
         Primary(tx("프로 알아보기"), Modifier.fillMaxWidth()) { m.open(Page.Pro) }
     }
 }

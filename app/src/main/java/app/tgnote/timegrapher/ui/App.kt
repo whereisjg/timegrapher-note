@@ -133,7 +133,7 @@ private fun Modifier.pane(name: String) = semantics { paneTitle = name; isTraver
 @Composable
 private fun name(p: Page): String = when (p) {
     Page.Measuring -> tx("측정"); is Page.OfWatch -> LocalApp.current.store.watch(p.id)?.name ?: ""; is Page.Form -> tx(if (p.id == null) "새 시계" else "시계 편집")
-    Page.Pro -> tx("워치노트 프로"); Page.Stats -> tx("같은 시계들과 비교하기"); Page.Help -> tx("잘 재는 법"); Page.About -> tx("앱 정보")
+    Page.Pro -> tx("워치노트 프로"); Page.Stats -> tx("같은 시계들과 비교하기"); Page.Month -> tx("월간 리포트"); Page.Help -> tx("잘 재는 법"); Page.About -> tx("앱 정보")
 }
 
 @Composable
@@ -141,7 +141,7 @@ private fun Show(p: Page, wide: Boolean): Unit? = when (p) {
     Page.Measuring -> MeasuringPage(wide)
     is Page.OfWatch -> LocalApp.current.store.watch(p.id)?.let { WatchPage(it) }
     is Page.Form -> FormPage(p.id)
-    Page.Pro -> ProPage(); Page.Stats -> StatsPage(); Page.Help -> HelpPage(); Page.About -> AboutPage()
+    Page.Pro -> ProPage(); Page.Stats -> StatsPage(); Page.Month -> MonthlyPage(); Page.Help -> HelpPage(); Page.About -> AboutPage()
 }
 
 @Composable

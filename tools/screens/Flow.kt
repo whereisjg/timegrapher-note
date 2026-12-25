@@ -86,6 +86,8 @@ class Flow : OnPhone() {
         WearReceiver().onReceive(app, sent("12:30")); val q = notes.last { it.channelId == "wear" }; println("${q.extras.getCharSequence("android.title")}: ${q.actions.map { it.title }}")
         val pick = shadowOf(q.actions[1].actionIntent).savedIntent; WearReceiver().onReceive(app, pick); ui { m.tick() }; assertTrue(m.store.wear.any { it.day == m.today && it.wid == pick.getStringExtra("wid") })
         ui { m.wearNote(false); m.remind(false) }; assertEquals(0, alarms.size)
+        ui { m.measureNote(1) }; assertTrue(times("10:00").size in 1..4); ReminderReceiver().onReceive(app, sent("10:00")); notes.single { it.channelId == "measure" }.let { println(it.extras.getCharSequence("android.text")) }
+        ui { m.store.clearLog(); m.hide() }; assertEquals("nothing measured, nothing to remind of", 0, alarms.size); ui { m.measureNote(0) }; assertEquals(0, alarms.size)
     }
 
     @Test fun backup() = open { _, m ->

@@ -65,7 +65,8 @@ fun LogTab() {
     val all = m.log; val l = if (w == null) all else all.filter { it.wid == w.id }
     val by = remember(l) { l.groupBy { Day.of(it.ts).firstOfMonth }.toList() }; val names = remember(m.watches) { m.watches.associateBy { it.id } }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        item { Box(WIDTH) { Title(tx("기록"), if (l.isEmpty()) null else tx("측정 {0}회", if (m.pro) l.size else m.store.log.size)) } }
+        item { Box(WIDTH) { Title(tx("기록"), if (l.isEmpty()) null else tx("측정 {0}회", l.size)) } }
+        if (all.isNotEmpty() || m.wear.isNotEmpty()) item { MonthlyRow(WIDTH.padding(horizontal = SIDE).padding(bottom = 10.dp)) }
         if (m.watches.size > 1 && all.isNotEmpty()) item {
             Row(WIDTH.horizontalScroll(rememberScrollState()).padding(horizontal = SIDE).padding(bottom = 6.dp), Arrangement.spacedBy(7.dp)) {
                 Chip(tx("전체"), w == null) { m.logOf = null }
@@ -86,7 +87,7 @@ fun LogTab() {
                 }
             }
         }
-        if (m.lockedRecords > 0) item { ProLock(tx("무료에서는 최근 {0}개만 보입니다. 저장된 {1}개는 프로에서 모두 보입니다.", AppModel.FREE_RECORDS, m.store.log.size), { m.open(Page.Pro) }, WIDTH.padding(horizontal = SIDE).padding(top = 16.dp)) }
+        if (m.lockedRecords > 0) item { ProLock(tx("다른 시계의 기록 {0}개는 그대로 보관되어 있습니다. 프로에서 모두 보입니다.", m.lockedRecords), { m.open(Page.Pro) }, WIDTH.padding(horizontal = SIDE).padding(top = 16.dp)) }
         if (l.isNotEmpty()) item { T(tx("왼쪽으로 밀면 지울 수 있습니다. 기록은 이 휴대폰에만 저장됩니다."), Ui.t.small, Ui.c.muted, WIDTH.padding(horizontal = SIDE + 4.dp, vertical = 14.dp)) }
     }
     open?.let { RecordSheet(it) { open = null } }

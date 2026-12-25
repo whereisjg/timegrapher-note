@@ -4,6 +4,7 @@ import android.Manifest
 import app.tgnote.timegrapher.ui.AppModel
 import app.tgnote.timegrapher.ui.Page
 import app.tgnote.timegrapher.ui.Session
+import app.tgnote.timegrapher.ui.Shop
 import app.tgnote.timegrapher.ui.Tab
 import app.tgnote.timegrapher.core.rateText
 import androidx.compose.ui.test.hasClickAction
@@ -32,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 class Screens : OnPhone() {
     private fun all(tag: String) = open { _, m ->
         for (t in Tab.entries) { ui { m.tab = t }; shot("${tag}_${t.ordinal + 1}_${t.name.lowercase()}") }
-        for ((n, p) in listOf("watch" to Page.OfWatch(m.watches[1].id), "form" to Page.Form(m.watches[2].id), "new" to Page.Form(null), "help" to Page.Help, "stats" to Page.Stats, "pro" to Page.Pro, "about" to Page.About)) { show(m, p); shot("${tag}_6_$n") }
+        for ((n, p) in listOf("watch" to Page.OfWatch(m.watches[1].id), "form" to Page.Form(m.watches[2].id), "new" to Page.Form(null), "help" to Page.Help, "stats" to Page.Stats, "month" to Page.Month, "pro" to Page.Pro, "about" to Page.About)) { show(m, p); shot("${tag}_6_$n") }
     }
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun folded() = all("folded")
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w720dp-h830dp-xhdpi") fun unfolded() = all("unfolded")
@@ -66,6 +67,12 @@ class Screens : OnPhone() {
         val p = Pos.entries.first { it.key != r.pos }; ui { m.store.update(r.ts) { it.copy(pos = p.key) } }   // corrected in between: undo leaves it
         rule.onNodeWithText("되돌리기").performClick(); settle(); assertEquals(r.copy(pos = p.key), m.store.log.first { it.ts == r.ts })
     }
+    /** without pro: all records of the first watch, the others are kept; the way into the monthly report leads to pro. And how often to be reminded */
+    @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun free() = open { _, m ->
+        ui { m.measureNote(2) }; ui { m.tab = Tab.MORE }; rule.onNodeWithText("측정 시기에 알림 받기").performScrollTo().performClick(); settle(); shot("free_0_weeks"); rule.onAllNodesWithText("꺼짐").onLast().performClick(); settle(); assertEquals(0, m.store.settings.measureWeeks)
+        ui { m.play(Shop()) }; assertEquals(m.store.log.count { it.wid == m.store.watches[0].id }, m.log.size); assertEquals(m.store.log.size - m.log.size, m.lockedRecords)
+        ui { m.tab = Tab.LOG }; shot("free_1_log"); rule.onNodeWithText("월간 리포트").performClick(); settle(); shot("free_2_pro"); assertEquals(Page.Pro, m.pages.last())
+    }
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w800dp-h360dp-land-xhdpi") fun side() = all("side_en")
     @Test @Config(sdk = [35], qualifiers = "de-rDE-w360dp-h740dp-night-xhdpi") fun dark() = all("dark_de")
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w412dp-h915dp-xhdpi", fontScale = 2f) fun large() = all("large")
@@ -75,7 +82,7 @@ class Screens : OnPhone() {
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class Versions : OnPhone() {
-    private fun go() = open { _, m -> for (t in Tab.entries) ui { m.tab = t }; for (p in listOf(Page.OfWatch(m.watches[1].id), Page.Form(null), Page.Help, Page.Stats, Page.Pro, Page.About)) show(m, p) }
+    private fun go() = open { _, m -> for (t in Tab.entries) ui { m.tab = t }; for (p in listOf(Page.OfWatch(m.watches[1].id), Page.Form(null), Page.Help, Page.Stats, Page.Month, Page.Pro, Page.About)) show(m, p) }
     @Test @Config(sdk = [24, 26, 28, 29, 30, 31, 33, 34, 35, 36], qualifiers = "w360dp-h640dp-xhdpi") fun opens() = go()
 }
 

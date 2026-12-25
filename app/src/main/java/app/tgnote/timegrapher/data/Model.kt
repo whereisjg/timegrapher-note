@@ -163,19 +163,22 @@ data class Settings(
     val device: String = "",         // random id of this phone for the anonymous statistics
     val queue: List<Queued> = emptyList(),
     val moved: Boolean = false,      // the data of the first app version has been taken over
+    val measureWeeks: Int = 0,       // reminder to measure after so many weeks, 0 = none
+    val measureSince: Day? = null,   // the day it was switched on
 ) {
     fun json(): JSONObject = JSONObject().put("lang", lang).put("seconds", seconds).put("cal", cal).put("clearOnly", clearOnly).put("watch", watch).put("pos", pos)
         .put("remind", remind).put("wearNote", wearNote).put("wearDays", wearDays).put("share", share).put("device", device)
-        .put("queue", JSONArray(queue.map { JSONObject().put("ts", it.ts).put("b", it.body).put("n", it.tries) })).put("moved", moved)
+        .put("queue", JSONArray(queue.map { JSONObject().put("ts", it.ts).put("b", it.body).put("n", it.tries) })).put("moved", moved).put("measureWeeks", measureWeeks).put("measureSince", measureSince?.iso)
 
     companion object {
         val LENGTHS = listOf(60, 120, 180)       // seconds of a measurement
         val PERIODS = listOf(30, 90, 365, 0)     // days of the wear statistics
+        val WEEKS = listOf(0, 1, 2, 4)           // reminder to measure
         fun of(o: JSONObject): Settings { val d = Settings()
             return Settings(o.str("lang"), o.num("seconds")?.roundToInt()?.takeIf { it in LENGTHS } ?: d.seconds, (o.num("cal") ?: 0.0).coerceIn(-60.0, 60.0),
                 o.flag("clearOnly"), o.str("watch"), Pos.of(o.str("pos"))?.key ?: d.pos, o.flag("remind"), o.flag("wearNote"),
                 o.num("wearDays")?.roundToInt()?.takeIf { it in PERIODS } ?: d.wearDays, o.flag("share"), o.str("device"),
-                o.list("queue").mapNotNull { q -> Queued(q.num("ts")?.toLong() ?: return@mapNotNull null, q.str("b"), q.num("n")?.toInt() ?: 0) }, o.flag("moved"))
+                o.list("queue").mapNotNull { q -> Queued(q.num("ts")?.toLong() ?: return@mapNotNull null, q.str("b"), q.num("n")?.toInt() ?: 0) }, o.flag("moved"), o.num("measureWeeks")?.roundToInt()?.takeIf { it in WEEKS } ?: 0, Day.parse(o.str("measureSince")))
         }
     }
 }

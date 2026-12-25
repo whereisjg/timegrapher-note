@@ -80,12 +80,12 @@ private fun Compare() = Card(pad = PaddingValues(vertical = 6.dp)) {
     @Composable fun No() = Box(Modifier.size(10.dp, 1.5.dp).background(Ui.c.faint))
     Row3("", { W(tx("무료")) }, { Box(Modifier.clip(PILL).background(Ui.c.fill).padding(horizontal = 14.dp, vertical = 3.dp)) { T(tx("프로"), Ui.t.label, Ui.c.onFill) } }); Line()
     Row3(tx("시계 등록"), { W(tx("1개")) }, { W(tx("무제한"), true) }); Line(Modifier.padding(start = 18.dp))
-    Row3(tx("측정 기록"), { W(tx("최근 5개")) }, { W(tx("무제한"), true) }); Line(Modifier.padding(start = 18.dp))
+    Row3(tx("월간 리포트"), { No() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("자세별 비교"), { No() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("착용 통계"), { W(tx("순위만")) }, { W(tx("전체"), true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("약한 소리 측정"), { No() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
     Row3(tx("평소와 달라지면 안내"), { Yes() }, { Yes(true) }); Line(Modifier.padding(start = 18.dp))
-    Row3(tx("측정, 결과 이미지, 백업, 착용 달력"), { Yes() }, { Yes(true) })
+    Row3(tx("측정, 기록 전부, 결과 이미지, 백업, 착용 달력"), { Yes() }, { Yes(true) })
 }
 
 @OptIn(ExperimentalLayoutApi::class)

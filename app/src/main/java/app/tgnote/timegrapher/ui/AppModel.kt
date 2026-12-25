@@ -71,6 +71,7 @@ sealed interface Page {
     data class Form(val id: String?) : Page
     data object Pro : Page
     data object Stats : Page
+    data object Month : Page
     data object Help : Page
     data object About : Page
 }
@@ -86,12 +87,12 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     val pro: Boolean get() = shop.pro
     var today by mutableStateOf(Day.of(clock())); private set
 
-    // ---- what is shown: free = the first watch and the last five records, everything else stays stored ----
+    // ---- what is shown: free = the first watch with all its records, everything else stays stored ----
     val watches: List<Watch> by derivedStateOf { if (pro) store.watches else store.watches.take(FREE_WATCHES) }
     val hidden: Int get() = store.watches.size - watches.size
     /** newest first */
     val log: List<Rec> by derivedStateOf {
-        if (pro) store.log.asReversed() else { val off = store.watches.drop(FREE_WATCHES).map { it.id }.toSet(); store.log.filter { it.wid !in off }.takeLast(FREE_RECORDS).asReversed() }
+        if (pro) store.log.asReversed() else { val off = store.watches.drop(FREE_WATCHES).map { it.id }.toSet(); store.log.filter { it.wid !in off }.asReversed() }
     }
     val lockedRecords: Int get() = store.log.size - log.size
     fun recs(w: Watch): List<Rec> = store.recs(w)
@@ -170,12 +171,17 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     private fun allowed(then: () -> Unit) = host.askNotifications { ok -> if (ok) then() else say(tx("알림이 꺼져 있습니다."), tx("설정 열기")) { host.openSettings(true) } }
     fun remind(on: Boolean) { if (on) allowed { store.set { it.copy(remind = true) }; syncAlarms() } else { store.set { it.copy(remind = false) }; syncAlarms() } }
     fun wearNote(on: Boolean) { if (on) allowed { store.set { it.copy(wearNote = true) }; syncWear() } else { store.set { it.copy(wearNote = false) }; syncWear() } }
+    fun measureNote(weeks: Int) { if (weeks > 0) allowed { store.set { it.copy(measureWeeks = weeks, measureSince = Day.of(clock())) }; syncAlarms() } else { store.set { it.copy(measureWeeks = 0) }; syncAlarms() } }
     fun testAlarm() = allowed { host.testNotification(tx("워치노트"), tx("이렇게 알림이 옵니다. 알림이 잘 오는지 확인하는 시험 알림입니다.")) }
-    fun syncAlarms() { host.setReminders(if (store.settings.remind) Alerts.overhaul(watches, clock()) else "[]"); syncWear() }
+    fun syncAlarms() {
+        val s = store.settings; val now = clock(); val l = JSONArray()
+        for (a in listOf(if (s.remind) Alerts.overhaul(watches, now) else "[]", Alerts.measure(watches, store.log, s.measureWeeks, s.measureSince, now))) JSONArray(a).objects().forEach(l::put)
+        host.setReminders(l.toString()); syncWear()
+    }
     private fun syncWear() { host.setWearPlan(Alerts.wear(watches, store.wear, store.settings.wearNote, today)); look() }
     /** an alarm is on, but the phone holds back this app's notifications */
     var muted by mutableStateOf(false); private set
-    private fun look() { muted = (store.settings.remind || store.settings.wearNote) && !host.notifications }
+    private fun look() { muted = (store.settings.remind || store.settings.wearNote || store.settings.measureWeeks > 0) && !host.notifications }
 
     /** the app came to the front: another day perhaps, and watches picked from the notification */
     fun tick() {
@@ -186,7 +192,8 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
         if (new || picked.isNotEmpty()) syncWear()
         share.flush()
     }
-    fun hide() { session?.interrupt(); store.flush() }
+    /** the app is left: what was measured, moved or deleted meanwhile changes when to measure again */
+    fun hide() { session?.interrupt(); store.flush(); if (store.settings.measureWeeks > 0 && moving == null) syncAlarms() }
 
     // ---- the data of the first app version ----
     /** null = nothing to do; LATER = it failed and the user goes on without it for now */
@@ -205,7 +212,7 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
         }
     }
 
-    companion object { const val FREE_WATCHES = 1; const val FREE_RECORDS = 5 }
+    companion object { const val FREE_WATCHES = 1 }
 }
 
 val LocalApp = compositionLocalOf<AppModel> { error("no app") }
