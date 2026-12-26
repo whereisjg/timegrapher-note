@@ -38,6 +38,11 @@ class LogicTest {
         assertEquals(Sign.FASTER, healthOf(base + rec(7, 25.0) + rec(8, 26.0))!!.sign); assertEquals(Sign.RATE, healthOf(base + rec(7, -25.0) + rec(8, -26.0))!!.sign)
         assertEquals(Sign.AMP, healthOf(base + rec(7, 5.0, amp = 200.0) + rec(8, 5.0, amp = 210.0))!!.sign); assertEquals(Sign.BEAT, healthOf(base + rec(7, 5.0, be = 2.0) + rec(8, 5.0, be = 2.0))!!.sign)
         assertNull(healthOf(base + rec(7, 25.0, moved = true)))
+        // run down: the Khaki Field of 2026-12-26, 9 minutes before and after winding
+        val khaki = List(6) { rec(it, 2.6 + it % 2, amp = 287.0) }; val low = rec(7, 6.19, amp = 259.0)
+        assertEquals(Sign.WIND, healthOf(khaki + low)!!.sign); assertNull(healthOf(khaki + low + rec(8, 2.82, amp = 282.0)))
+        assertNull(healthOf(khaki + rec(7, 3.0, amp = 259.0))); assertNull(healthOf(khaki + rec(7, 6.19, amp = 280.0)))
+        assertEquals(Sign.WIND, healthOf(khaki + rec(7, 14.0, amp = 240.0))!!.sign); assertEquals(Sign.RATE, healthOf(khaki + rec(7, 14.0, amp = 240.0) + rec(8, 14.0, amp = 240.0))!!.sign)
     }
 
     @Test fun service() {

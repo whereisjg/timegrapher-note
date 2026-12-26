@@ -21,9 +21,10 @@ import kotlin.math.roundToInt
 // Advice, never a verdict: the app compares a watch with its own usual values and suggests a check-up.
 
 val Health.tone get() = if (strong) Tone.BAD else Tone.WARN
-val Health.title get() = tx(if (sign == Sign.RECHECK) "한 번 더 재 보세요" else if (strong) "평소와 다릅니다 · 점검 권장" else "평소와 다릅니다")
+val Health.title get() = tx(if (sign == Sign.RECHECK) "한 번 더 재 보세요" else if (sign == Sign.WIND) "태엽을 감고 다시 재 보세요" else if (strong) "평소와 다릅니다 · 점검 권장" else "평소와 다릅니다")
 val Health.text: String get() = when (sign) {
     Sign.RECHECK -> tx("방금 측정이 평소와 다릅니다. 같은 자세로 한 번 더 재 보세요.")
+    Sign.WIND -> tx("진폭이 평소 {0}°보다 낮은 {1}°이고 오차도 달라졌습니다. 태엽이 풀리면 이럴 수 있습니다. 충분히 감고 10분 뒤 같은 자세로 다시 재 보세요.", was.roundToInt(), now.roundToInt())
     Sign.FASTER -> tx("평소보다 하루 {0}초 빨라졌습니다. 자석(스피커·노트북·가방 자석) 가까이 둔 적이 있다면 탈자(자기 제거)를 권합니다.", fix(now - was, 1))
     Sign.RATE -> tx("오차가 평소({0}초/일)와 크게 다릅니다({1}초/일). 충격을 받은 적이 있다면 점검을 권합니다.", rateText(was, 1), rateText(now, 1))
     Sign.BEAT -> tx("비트 에러가 평소 {0} ms에서 {1} ms로 커졌습니다. 떨어뜨리거나 부딪힌 적이 있다면 점검을 권합니다.", fix(was, 2), fix(now, 2))

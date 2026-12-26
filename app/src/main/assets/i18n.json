@@ -459,6 +459,8 @@
 "메모리가 부족해 계산하지 못했습니다. 측정 시간을 줄여 다시 재 주세요.": ["Not enough memory for the calculation. Choose a shorter measuring time and try again.", "メモリ不足で計算できませんでした。測定時間を短くして測り直してください。", "Zu wenig Speicher für die Berechnung. Bitte mit kürzerer Messdauer erneut messen.", "内存不足，无法计算。请缩短测量时间后重试。"],
 "화면을 벗어나 여기서 마쳤습니다.": ["You left the screen, so the measurement ended here.", "画面を離れたため、ここで終了しました。", "Die App wurde verlassen, die Messung endet hier.", "离开了界面，测量到此结束。"],
 "화면을 벗어나 측정을 멈췄습니다.": ["You left the screen, so the measurement was stopped.", "画面を離れたため、測定を止めました。", "Die App wurde verlassen, die Messung wurde gestoppt.", "离开了界面，已停止测量。"],
+"태엽을 감고 다시 재 보세요": ["Please wind it and measure again", "ゼンマイを巻いて測り直してください", "Bitte aufziehen und erneut messen", "请上弦后再测"],
+"진폭이 평소 {0}°보다 낮은 {1}°이고 오차도 달라졌습니다. 태엽이 풀리면 이럴 수 있습니다. 충분히 감고 10분 뒤 같은 자세로 다시 재 보세요.": ["The amplitude is {1}°, below the usual {0}°, and the rate has changed too. This can happen when the mainspring has run down. Wind it well and measure again in the same position after 10 minutes.", "振り角がいつもの{0}°より低い{1}°で、日差も変わっています。ゼンマイがほどけるとこうなることがあります。十分に巻いて10分後に同じ姿勢で測り直してください。", "Die Amplitude liegt mit {1}° unter den üblichen {0}°, und auch der Gang hat sich geändert. Das kann vorkommen, wenn die Zugfeder abgelaufen ist. Gut aufziehen und nach 10 Minuten in derselben Lage erneut messen.", "摆幅为 {1}°，低于平时的 {0}°，日差也有变化。发条松弛时可能出现这种情况。请充分上弦，10 分钟后以相同方位再测。"],
 "한 번 더 재 보세요": ["Please measure once more", "もう一度測ってください", "Bitte noch einmal messen", "请再测一次"],
 "평소와 다릅니다 · 점검 권장": ["Different from usual · check advised", "いつもと違います・点検をおすすめ", "Anders als sonst · Prüfung empfohlen", "与平时不同 · 建议检查"],
 "오늘": ["Today", "今日", "Heute", "今天"],

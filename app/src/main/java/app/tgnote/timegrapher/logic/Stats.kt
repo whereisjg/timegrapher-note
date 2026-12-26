@@ -38,7 +38,7 @@ fun byPosition(recs: List<Rec>): List<Average> =
 
 // ---- changes against the watch's own past ----
 
-enum class Sign { RECHECK, FASTER, RATE, BEAT, AMP, FADING }
+enum class Sign { RECHECK, WIND, FASTER, RATE, BEAT, AMP, FADING }
 /** [strong]: seen twice in a row and worth a check-up; otherwise only worth another look */
 class Health(val sign: Sign, val strong: Boolean, val was: Double = 0.0, val now: Double = 0.0)
 
@@ -46,7 +46,8 @@ fun countable(r: Rec) = !r.moved && !(r.snr != null && r.snr < SNR_MIN)
 
 /**
  * Compares a watch's latest measurements with its own usual values in the same position. Not a verdict on the watch: a
- * sudden change (magnetised, knocked, running down) is pointed out as advice, and only when two in a row agree.
+ * sudden change (magnetised, knocked, running down) is pointed out as advice, and only when two in a row agree. A rate
+ * that moved together with a lower amplitude is first of all a mainspring that has run down: said at once.
  */
 fun healthOf(all: List<Rec>): Health? {
     val recs = all.filter(::countable)
@@ -66,9 +67,10 @@ fun healthOf(all: List<Rec>): Health? {
                 else -> null
             }
         }
-        val r1 = same.last(); val k = kind(r1)
+        val r1 = same.last(); val k = kind(r1); val again = k != null && kind(same[same.size - 2]) == k
+        if (!again && k != Sign.BEAT && r1.amp != null && !mA.isNaN() && r1.amp <= mA - 20 && abs(r1.rate - mR) >= 2) return Health(Sign.WIND, false, mA, r1.amp)
         if (k != null) return when {
-            kind(same[same.size - 2]) != k -> Health(Sign.RECHECK, false)
+            !again -> Health(Sign.RECHECK, false)
             k == Sign.BEAT -> Health(k, true, mB, r1.be!!)
             k == Sign.AMP -> Health(k, false, mA, r1.amp!!)
             else -> Health(k, true, mR, r1.rate)

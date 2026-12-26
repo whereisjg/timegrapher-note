@@ -108,7 +108,7 @@ private fun WatchRow(w: Watch, on: Boolean, narrow: Boolean, onClick: () -> Unit
             // one line of state, the most important one
             val last = recs.lastOrNull()
             when {
-                health != null -> T(tx(if (health.sign == Sign.RECHECK) "다시 확인 필요" else if (health.strong) "점검 권장" else "평소와 다릅니다"), Ui.t.label, health.tone.ink())
+                health != null -> T(tx(if (health.sign == Sign.RECHECK || health.sign == Sign.WIND) "다시 확인 필요" else if (health.strong) "점검 권장" else "평소와 다릅니다"), Ui.t.label, health.tone.ink())
                 sv?.state == Due.OVER -> T(tx("오버홀 시기 지남"), Ui.t.label, Ui.c.bad)
                 sv?.state == Due.SOON -> T(tx("곧 오버홀 시기"), Ui.t.label, Ui.c.warn)
                 last != null -> T(posText(last.pos) + " · " + agoText(Day.of(last.ts), m.today), Ui.t.small, Ui.c.muted)
