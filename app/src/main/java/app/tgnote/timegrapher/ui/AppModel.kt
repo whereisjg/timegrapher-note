@@ -87,7 +87,7 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     val pro: Boolean get() = shop.pro
     var today by mutableStateOf(Day.of(clock())); private set
 
-    // ---- what is shown: free = the first watch with all its records, everything else stays stored ----
+    // ---- what is shown: free = the first two watches with all their records, everything else stays stored ----
     val watches: List<Watch> by derivedStateOf { if (pro) store.watches else store.watches.take(FREE_WATCHES) }
     val hidden: Int get() = store.watches.size - watches.size
     /** newest first */
@@ -121,8 +121,9 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
     var snack by mutableStateOf<Snack?>(null)
     fun say(text: String, action: String? = null, run: () -> Unit = {}) { snack = Snack(text, action, run) }
 
-    /** a first watch is free, the next ones belong to pro */
-    fun addWatch() = open(if (!pro && store.watches.isNotEmpty()) Page.Pro else Page.Form(null))
+    /** the first watches are free, the next ones belong to pro */
+    val full: Boolean get() = !pro && store.watches.size >= FREE_WATCHES
+    fun addWatch() = open(if (full) Page.Pro else Page.Form(null))
 
     // ---- measuring ----
     var session by mutableStateOf<Session?>(null); private set
@@ -212,7 +213,7 @@ class AppModel(val store: Store, val scope: CoroutineScope, val host: Host, val 
         }
     }
 
-    companion object { const val FREE_WATCHES = 1 }
+    companion object { const val FREE_WATCHES = 2 }
 }
 
 val LocalApp = compositionLocalOf<AppModel> { error("no app") }

@@ -176,7 +176,7 @@ fun WatchList(now: String?, onClose: () -> Unit, add: Boolean = false, onPick: (
             val a = remember(m.store.log, w.id) { headline(m.recs(w)) }
             Choice(w.name, w.id == now, bphText(w.bph), { WatchPic(w, 44.dp) }, a?.let { rateText(it.rate, 1) }) { onPick(w); onClose() }
         }
-        if (add) { Gap(8.dp); TextBtn(tx("새 시계 추가"), Modifier.padding(horizontal = 12.dp), icon = if (m.pro || m.store.watches.isEmpty()) Icon.Plus else Icon.Lock) { onClose(); m.addWatch() } }
+        if (add) { Gap(8.dp); TextBtn(tx("새 시계 추가"), Modifier.padding(horizontal = 12.dp), icon = if (m.full) Icon.Lock else Icon.Plus) { onClose(); m.addWatch() } }
     }
 }
 

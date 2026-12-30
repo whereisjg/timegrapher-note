@@ -92,7 +92,7 @@ private fun WatchRows(now: String?, side: Dp, onPick: (Watch) -> Unit) {
             val price = ws.sumOf { it.price }
             if (price > 0) Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 12.dp)) { T(tx("구매가 합계 (시계 {0}개)", ws.count { it.price > 0 }), Ui.t.small, Ui.c.muted, Modifier.weight(1f)); T(moneyText(price.toDouble()), Ui.t.numS, Ui.c.muted) }
             if (m.hidden > 0) { Gap(12.dp); ProLock(tx("무료에서는 시계 {0}개만 보입니다. 나머지 {1}개와 기록은 그대로 보관되어 있습니다.", ws.size, m.hidden), { m.open(Page.Pro) }) }
-            else if (!m.pro) { Gap(12.dp); ProLock(tx("프로에서는 시계를 원하는 만큼 등록할 수 있습니다."), { m.open(Page.Pro) }) }
+            else if (m.full) { Gap(12.dp); ProLock(tx("프로에서는 시계를 원하는 만큼 등록할 수 있습니다."), { m.open(Page.Pro) }) }
         }
     }
 }

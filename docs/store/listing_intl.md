@@ -53,7 +53,7 @@ Your wear log and service dates live in the same place.
 • Recordings you already have (m4a, mp3, wav) can be analysed too
 
 ■ Free and Pro (subscription)
-Free: one watch — live measurement and file analysis (clear signals), all results, reminders to measure, warning signs, wear log and ranking, service planning
+Free: two watches — live measurement and file analysis (clear signals), all results, reminders to measure, warning signs, wear log and ranking, service planning
 Pro (monthly or yearly, first 7 days free): unlimited watches, monthly report and per-position averages, weak-signal analysis (quiet watches with thick cases), full wear statistics
 Cancel any time in Google Play; your records are never deleted. The same Google account carries Pro to another phone.
 
@@ -114,7 +114,7 @@ Tragebuch und Revisionstermine finden Sie am selben Ort.
 • Vorhandene Aufnahmen (m4a, mp3, wav) lassen sich ebenfalls auswerten
 
 ■ Kostenlos und Pro (Abo)
-Kostenlos: eine Uhr – Live-Messung und Dateianalyse (klare Signale), alle Messungen, Erinnerung ans Messen, Warnzeichen, Tragebuch und Rangliste, Revisionsplanung
+Kostenlos: zwei Uhren – Live-Messung und Dateianalyse (klare Signale), alle Messungen, Erinnerung ans Messen, Warnzeichen, Tragebuch und Rangliste, Revisionsplanung
 Pro (monatlich oder jährlich, die ersten 7 Tage gratis): unbegrenzt Uhren, Monatsbericht und Lagen-Durchschnitt, Auswertung schwacher Signale (leise Uhren mit dickem Gehäuse), komplette Tragestatistik
 Jederzeit in Google Play kündbar; Ihre Aufzeichnungen bleiben erhalten. Mit demselben Google-Konto geht Pro auf ein anderes Handy mit.
 
@@ -175,7 +175,7 @@ Ton und Aufzeichnungen bleiben auf Ihrem Handy. Nur wenn Sie die Werk-Statistik 
 • 録音済みのファイル（m4a、mp3、wav）も分析できます
 
 ■ 無料とプロ（サブスクリプション）
-無料：時計1本 — リアルタイム測定とファイル分析（はっきりした信号）、すべての記録、測定時期のお知らせ、異常の兆候のお知らせ、着用記録とランキング、オーバーホール管理
+無料：時計2本 — リアルタイム測定とファイル分析（はっきりした信号）、すべての記録、測定時期のお知らせ、異常の兆候のお知らせ、着用記録とランキング、オーバーホール管理
 プロ（月額または年額、最初の7日間無料）：時計の登録無制限、月間レポートと姿勢別平均、弱い信号の計算（ケースが厚い静かな時計）、着用統計のすべて
 Google Play でいつでも解約でき、解約しても記録は消えません。同じ Google アカウントなら別のスマホでも引き継げます。
 
@@ -236,7 +236,7 @@ Google Play でいつでも解約でき、解約しても記録は消えませ�
 • 也可以分析已有的录音文件（m4a、mp3、wav）
 
 ■ 免费版与专业版（订阅）
-免费：一块表 — 实时测量与文件分析（清晰信号）、全部记录、测量提醒、异常提醒、佩戴记录与排行、保养管理
+免费：两块表 — 实时测量与文件分析（清晰信号）、全部记录、测量提醒、异常提醒、佩戴记录与排行、保养管理
 专业版（按月或按年，前 7 天免费）：不限手表数量、月度报告与各姿势平均、弱信号计算（表壳较厚的安静手表）、完整佩戴统计
 可随时在 Google Play 取消，取消后记录不会删除。使用同一 Google 账号可在其他手机上继续使用。
 

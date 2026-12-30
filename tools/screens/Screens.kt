@@ -67,11 +67,13 @@ class Screens : OnPhone() {
         val p = Pos.entries.first { it.key != r.pos }; ui { m.store.update(r.ts) { it.copy(pos = p.key) } }   // corrected in between: undo leaves it
         rule.onNodeWithText("되돌리기").performClick(); settle(); assertEquals(r.copy(pos = p.key), m.store.log.first { it.ts == r.ts })
     }
-    /** without pro: all records of the first watch, the others are kept; the way into the monthly report leads to pro. And how often to be reminded */
+    /** without pro: two watches with all their records, the others are kept; the way into the monthly report leads to pro. And how often to be reminded */
     @Test @Config(sdk = [35], qualifiers = "ko-rKR-w360dp-h800dp-xhdpi") fun free() = open { _, m ->
         ui { m.measureNote(2) }; ui { m.tab = Tab.MORE }; rule.onNodeWithText("측정 시기에 알림 받기").performScrollTo().performClick(); settle(); shot("free_0_weeks"); rule.onAllNodesWithText("꺼짐").onLast().performClick(); settle(); assertEquals(0, m.store.settings.measureWeeks)
-        ui { m.play(Shop()) }; assertEquals(m.store.log.count { it.wid == m.store.watches[0].id }, m.log.size); assertEquals(m.store.log.size - m.log.size, m.lockedRecords)
+        ui { m.play(Shop()) }; assertEquals(m.store.log.count { r -> m.store.watches.drop(2).none { it.id == r.wid } }, m.log.size); assertEquals(m.store.log.size - m.log.size, m.lockedRecords)
+        ui { m.tab = Tab.LIBRARY }; shot("free_1_library"); assertEquals(2, m.watches.size); assertEquals(m.store.watches.size - 2, m.hidden); ui { m.addWatch() }; assertEquals(Page.Pro, m.pages.last()); ui { m.back() }
         ui { m.tab = Tab.LOG }; shot("free_1_log"); rule.onNodeWithText("월간 리포트").performClick(); settle(); shot("free_2_pro"); assertEquals(Page.Pro, m.pages.last())
+        ui { m.pages.clear(); m.store.watches.drop(1).forEach { m.store.remove(it.id) }; m.tab = Tab.LIBRARY }; shot("free_3_one"); ui { m.addWatch() }; assertEquals(Page.Form(null), m.pages.last())   // the second one is free
     }
     @Test @Config(sdk = [35], qualifiers = "en-rUS-w800dp-h360dp-land-xhdpi") fun side() = all("side_en")
     @Test @Config(sdk = [35], qualifiers = "de-rDE-w360dp-h740dp-night-xhdpi") fun dark() = all("dark_de")
